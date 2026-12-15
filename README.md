@@ -14,7 +14,7 @@ models. Where the systems differ, it takes an option instead of guessing.
 
 | Part | Kind | Used by |
 | ---- | ---- | ------- |
-| *(first components land in their own pull requests)* | | |
+| [`modules/hardening`](modules/hardening) (`nixosModules.hardening`) | NixOS module, `losos.common.hardening.*`: KSPP kernel command line and sysctls, a module block list that also refuses explicit `modprobe`, lockdown, the IOMMU, BPF JIT hardening, hardened_malloc, and AppArmor, no SMT and USBGuard as opt-ins. Eval checks in `checks.nix` | LosOS, Desktop |
 
 ## Using it
 
