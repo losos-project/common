@@ -1,0 +1,64 @@
+# Code shared by LosOS (dasmatus/losos) and LosOS Desktop
+# (losos-project/desktop).
+#
+# Each system takes this flake as an input and imports the modules it wants
+# from nixosModules; Rust crates live in one Cargo workspace and are taken
+# as git dependencies pinned to a commit. Nothing here assumes either
+# system's disk or update model: LosOS rebuilds itself with nixos-rebuild,
+# Desktop is an image updated by systemd-sysupdate, and a module that
+# differs between them takes an option instead.
+#
+#   nix flake check   the line gate, formatting and every module's checks
+#   nix fmt           format the Nix files
+{
+  description = "Code shared by LosOS and LosOS Desktop";
+
+  inputs.nixpkgs.url = "https://channels.nixos.org/nixos-unstable/nixexprs.tar.xz";
+
+  outputs =
+    { self, nixpkgs }:
+    let
+      systems = [
+        "x86_64-linux"
+        "aarch64-linux"
+      ];
+      forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
+    in
+    {
+      # Every directory under modules/ is one NixOS module, by its name.
+      nixosModules = nixpkgs.lib.mapAttrs (name: _: import ./modules/${name}) (
+        nixpkgs.lib.filterAttrs (_: kind: kind == "directory") (
+          if builtins.pathExists ./modules then builtins.readDir ./modules else { }
+        )
+      );
+
+      formatter = forAllSystems (pkgs: pkgs.nixfmt-tree);
+
+      # A module's own checks live beside it in modules/<name>/checks.nix,
+      # which returns an attribute set of derivations.
+      checks = forAllSystems (
+        pkgs:
+        let
+          moduleChecks = nixpkgs.lib.concatMapAttrs (
+            name: _:
+            let
+              file = ./modules/${name}/checks.nix;
+            in
+            if builtins.pathExists file then import file { inherit pkgs self nixpkgs; } else { }
+          ) self.nixosModules;
+        in
+        moduleChecks
+        // nixpkgs.lib.optionalAttrs (builtins.pathExists ./Cargo.lock) {
+          rust = import ./nix/rust.nix { inherit pkgs self; };
+        }
+        // {
+          line-limit = import ./tools/check-lines { inherit pkgs self; };
+          format = pkgs.runCommand "format" { nativeBuildInputs = [ pkgs.nixfmt-tree ]; } ''
+            cp -r ${self} tree && chmod -R u+w tree && cd tree
+            treefmt --ci
+            touch $out
+          '';
+        }
+      );
+    };
+}
