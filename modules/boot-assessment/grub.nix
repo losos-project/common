@@ -20,7 +20,10 @@ let
   grub = config.boot.loader.grub;
   programs = import ./programs.nix { inherit pkgs; };
   paths = map (boot: boot.path) grub.mirroredBoots;
-  fileSystemOf = path: config.fileSystems.${path} or config.fileSystems."/" or null;
+  # Only a boot path that is a mount of its own is checked: a root file
+  # system on LVM or LUKS reads as plain ext4 here, so it could not be
+  # judged anyway.
+  fileSystemOf = path: config.fileSystems.${path} or null;
   writable = [
     "vfat"
     "ext2"
