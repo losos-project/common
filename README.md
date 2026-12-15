@@ -14,7 +14,7 @@ models. Where the systems differ, it takes an option instead of guessing.
 
 | Part | Kind | Used by |
 | ---- | ---- | ------- |
-| *(first components land in their own pull requests)* | | |
+| `crates/report` (`losos-report-core`): problem reports as GitHub issues, with the text, fingerprints, redaction and the device-flow sign-in behind a `Transport` each caller implements | Rust crate, `no_std` | LosOS's `report` plugin and installer; Desktop's `losos-report` and installer |
 
 ## Using it
 
