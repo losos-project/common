@@ -14,7 +14,7 @@ models. Where the systems differ, it takes an option instead of guessing.
 
 | Part | Kind | Used by |
 | ---- | ---- | ------- |
-| *(first components land in their own pull requests)* | | |
+| [`boot-assessment`](modules/boot-assessment) | NixOS module, `losos.common.bootAssessment` | LosOS (systemd-boot), Desktop (Limine) |
 
 ## Using it
 
