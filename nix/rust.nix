@@ -1,0 +1,25 @@
+# The workspace's gate: rustfmt, clippy with warnings denied, and the tests,
+# in one derivation so a check never passes on a stale build of another.
+{ pkgs, self }:
+pkgs.rustPlatform.buildRustPackage {
+  pname = "losos-common-rust";
+  version = "0";
+  src = self;
+  cargoLock.lockFile = "${self}/Cargo.lock";
+  nativeBuildInputs = [
+    pkgs.clippy
+    pkgs.rustfmt
+  ];
+  buildPhase = ''
+    runHook preBuild
+    cargo fmt --all --check
+    cargo clippy --workspace --all-targets --offline -- -D warnings
+    runHook postBuild
+  '';
+  checkPhase = ''
+    runHook preCheck
+    cargo test --workspace --offline
+    runHook postCheck
+  '';
+  installPhase = "touch $out";
+}

@@ -1,0 +1,11 @@
+# REUSE metadata (https://reuse.software, spec 3.3): the whole tree is
+# AGPL-3.0-or-later, as in LosOS and LosOS Desktop.
+version = 1
+SPDX-PackageName = "losos-common"
+SPDX-PackageDownloadLocation = "https://github.com/losos-project/common"
+
+[[annotations]]
+path = "**"
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 Matus Mastena"
+SPDX-License-Identifier = "AGPL-3.0-or-later"

@@ -1,0 +1,46 @@
+# LosOS common
+
+Code that [LosOS](https://github.com/dasmatus/losos), the stateless home
+server appliance, and [LosOS Desktop](https://github.com/losos-project/desktop),
+the image-based desktop, share.
+
+The two systems are built differently. LosOS is a NixOS that rebuilds
+itself from a flake: a tmpfs root, an encrypted `/persist` and
+`nixos-rebuild`. Desktop is an image: a read-only, verity-checked `/usr` in
+A/B slots that systemd-sysupdate replaces. What lives here works under both
+models. Where the systems differ, it takes an option instead of guessing.
+
+## What is here
+
+| Part | Kind | Used by |
+| ---- | ---- | ------- |
+| *(first components land in their own pull requests)* | | |
+
+## Using it
+
+As a flake input, following the system's own nixpkgs:
+
+```nix
+inputs.common = {
+  url = "git+https://github.com/losos-project/common?shallow=1";
+  inputs.nixpkgs.follows = "nixpkgs";
+};
+```
+
+Then import what you need from `common.nixosModules`. Rust crates are git
+dependencies pinned to a commit:
+
+```toml
+losos-edge-path = { git = "https://github.com/losos-project/common", rev = "<commit>" }
+```
+
+## Working on it
+
+```sh
+nix flake check   # line gate, formatting, every crate's clippy and tests, module checks
+nix fmt           # format the Nix files
+```
+
+`CLAUDE.md` has the rules every change follows. A change here reaches both
+systems only once each moves its pin, so open those two pull requests
+together with the one here.
