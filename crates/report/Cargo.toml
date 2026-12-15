@@ -1,0 +1,15 @@
+[package]
+name = "losos-report-core"
+version = "0.1.0"
+description = "Problem reports as GitHub issues: the text, the fingerprint, redaction and the device-flow sign-in, with no I/O"
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+# Without std, so the same core runs in a WebAssembly plugin with no WASI.
+serde_json = { version = "1", default-features = false, features = ["alloc"] }
+
+[lints]
+workspace = true
