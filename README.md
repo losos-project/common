@@ -14,7 +14,7 @@ models. Where the systems differ, it takes an option instead of guessing.
 
 | Part | Kind | Used by |
 | ---- | ---- | ------- |
-| *(first components land in their own pull requests)* | | |
+| [`crates/edge-path`](crates/edge-path) (`losos-edge-path`) | Rust crate | LosOS's lososd and LosOS Desktop's network machine, to choose an edge proxy the same way |
 
 ## Using it
 
