@@ -15,6 +15,8 @@ models. Where the systems differ, it takes an option instead of guessing.
 | Part | Kind | Used by |
 | ---- | ---- | ------- |
 | `crates/report` (`losos-report-core`): problem reports as GitHub issues, with the text, fingerprints, redaction and the device-flow sign-in behind a `Transport` each caller implements | Rust crate, `no_std` | LosOS's `report` plugin and installer; Desktop's `losos-report` and installer |
+| `modules/branding`: the salmon, the palette, the boot pictures, a Plymouth boot screen and the start-up sound, as `losos.common.branding`; `lib.branding` for the salmon and palette alone | NixOS module | LosOS, LosOS Desktop |
+| [`modules/hardening`](modules/hardening) (`nixosModules.hardening`) | NixOS module, `losos.common.hardening.*`: KSPP kernel command line and sysctls, a module block list that also refuses explicit `modprobe`, lockdown, the IOMMU, BPF JIT hardening, hardened_malloc, and AppArmor, no SMT and USBGuard as opt-ins. Eval checks in `checks.nix` | LosOS, Desktop |
 
 ## Using it
 

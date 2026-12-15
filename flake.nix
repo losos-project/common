@@ -32,6 +32,10 @@
         )
       );
 
+      # Plain data for builds outside a NixOS configuration: the salmon,
+      # its credits and the palette (modules/branding/brand.nix).
+      lib.branding = import ./modules/branding/brand.nix;
+
       formatter = forAllSystems (pkgs: pkgs.nixfmt-tree);
 
       # A module's own checks live beside it in modules/<name>/checks.nix,
