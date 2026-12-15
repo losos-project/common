@@ -15,6 +15,7 @@ models. Where the systems differ, it takes an option instead of guessing.
 | Part | Kind | Used by |
 | ---- | ---- | ------- |
 | `crates/report` (`losos-report-core`): problem reports as GitHub issues, with the text, fingerprints, redaction and the device-flow sign-in behind a `Transport` each caller implements | Rust crate, `no_std` | LosOS's `report` plugin and installer; Desktop's `losos-report` and installer |
+| [`crates/edge-path`](crates/edge-path) (`losos-edge-path`) | Rust crate | LosOS's lososd and LosOS Desktop's network machine, to choose an edge proxy the same way |
 
 ## Using it
 
