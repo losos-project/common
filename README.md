@@ -14,7 +14,7 @@ models. Where the systems differ, it takes an option instead of guessing.
 
 | Part | Kind | Used by |
 | ---- | ---- | ------- |
-| *(first components land in their own pull requests)* | | |
+| `modules/branding`: the salmon, the palette, the boot pictures, a Plymouth boot screen and the start-up sound, as `losos.common.branding`; `lib.branding` for the salmon and palette alone | NixOS module | LosOS, LosOS Desktop |
 
 ## Using it
 
