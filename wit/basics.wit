@@ -1,0 +1,33 @@
+// Logging, time, randomness and the manifest's configuration.
+
+/// Lines in the journal, under the plugin's name.
+interface log {
+  enum level { trace, debug, info, warn, error }
+  log: func(level: level, message: string);
+}
+
+/// Time. A plugin has no clock of its own.
+interface clock {
+  /// Seconds since the Unix epoch.
+  now: func() -> u64;
+  /// Milliseconds since the Unix epoch.
+  now-ms: func() -> u64;
+  /// Milliseconds on a clock that never goes back, for measuring.
+  monotonic-ms: func() -> u64;
+  /// Block this call for `ms` milliseconds, within its deadline.
+  sleep-ms: func(ms: u32);
+}
+
+/// The kernel's random numbers.
+interface random {
+  /// `len` bytes from getrandom(2). At most 64 KiB per call.
+  bytes: func(len: u32) -> list<u8>;
+}
+
+/// The manifest's `config` table, after the host filled in `${VAR}` and
+/// `${VAR:-default}` from its own environment. This is where a plugin
+/// learns its paths, so a test can move them. `host-name` is the host's
+/// own key: the daemon's name, which a manifest may not set.
+interface config {
+  get: func(key: string) -> option<string>;
+}
