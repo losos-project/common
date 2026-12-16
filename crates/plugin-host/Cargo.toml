@@ -1,0 +1,23 @@
+[package]
+name = "losos-plugin-host"
+version = "0.1.0"
+description = "Run WebAssembly plugins against wit/: loading from a read-only directory, manifests, the checked imports, limits"
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+# The component model, compiled once at load with Cranelift. No WASI: every
+# import is ours (src/imports/), checked against the plugin's manifest.
+# Without the `anyhow` feature: imports return wasmtime::Error, its own type.
+wasmtime = { version = "51", default-features = false, features = ["runtime", "cranelift", "component-model", "std", "parallel-compilation"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# statvfs for the read-only mount check, getrandom, O_NOFOLLOW.
+rustix = { version = "1", features = ["fs", "rand"] }
+# Journal lines, under the plugin's name.
+tracing = "0.1"
+
+[lints]
+workspace = true
