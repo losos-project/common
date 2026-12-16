@@ -1,0 +1,44 @@
+// What outlives a call: locks, the cache, jobs, and calls to the host.
+
+/// Named locks the manifest's `locks` list allows, shared by every plugin
+/// that names them.
+interface lock {
+  use types.{error};
+
+  /// Held until dropped, or until the call ends.
+  resource guard {}
+
+  /// Wait at most `timeout-ms` (10 s when absent) for the lock.
+  acquire: func(name: string, timeout-ms: option<u32>) -> result<guard, error>;
+}
+
+/// A little memory that outlives a call, this plugin's own, in the host's
+/// memory: gone at the next restart. Up to 16 MiB per plugin; past that the
+/// oldest entries go first.
+interface cache {
+  get: func(key: string) -> option<list<u8>>;
+  /// Kept at most `ttl-secs` seconds; 0 keeps it until evicted.
+  set: func(key: string, value: list<u8>, ttl-secs: u32);
+  remove: func(key: string);
+}
+
+/// Work that runs after the call answers, in a fresh instance of the same
+/// plugin on a host thread, under the manifest's `limits.jobSecs`.
+interface jobs {
+  use types.{error};
+
+  /// Call this plugin's `background.run(kind, input)`. At most
+  /// `limits.jobs` of the plugin's jobs run at once; past that `failed`.
+  spawn: func(kind: string, input: list<u8>) -> result<_, error>;
+}
+
+/// Calls to the routes of the host itself, as a given principal: a
+/// terminal replays a call this way. Only for a manifest with
+/// `dispatch: true`.
+interface dispatch {
+  use types.{request, response, error};
+
+  /// The host routes `request` as if it had arrived, `caller` included, and
+  /// checks its section as it would have then.
+  call: func(request: request) -> result<response, error>;
+}
