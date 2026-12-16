@@ -23,7 +23,11 @@ let
         type = "luks";
         inherit (persist.encryption) name;
         settings = {
-          inherit (persist.encryption) allowDiscards crypttabExtraOpts;
+          inherit (persist.encryption) allowDiscards;
+          # The TPM2 token is a crypttab option; unlock.nix adds the rest.
+          crypttabExtraOpts =
+            persist.encryption.crypttabExtraOpts
+            ++ lib.optional (persist.encryption.unlock == "tpm2") "tpm2-device=auto";
         };
         content = filesystem;
       }
