@@ -1,0 +1,18 @@
+# The bucket a restic backup goes to, checked field by field, and what a
+# job's report and failure mean. The system keeps its API and its state;
+# modules/backup runs restic with what this writes.
+[package]
+name = "losos-backup"
+version = "0.1.0"
+description = "Restic backups to an S3 bucket: the bucket's settings checked and written for restic, the storage class, the run's report and its failures in plain words"
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[lints]
+workspace = true
