@@ -24,7 +24,8 @@ in
       options = "--delete-older-than ${cfg.gc.olderThan}";
     };
 
-    boot.loader.grub.configurationLimit = cfg.generations;
-    boot.loader.systemd-boot.configurationLimit = cfg.generations;
+    # On the loader in use only, so the other keeps its own default.
+    boot.loader.grub.configurationLimit = lib.mkIf config.boot.loader.grub.enable cfg.generations;
+    boot.loader.systemd-boot.configurationLimit = lib.mkIf config.boot.loader.systemd-boot.enable cfg.generations;
   };
 }

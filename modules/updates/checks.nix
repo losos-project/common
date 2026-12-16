@@ -1,6 +1,7 @@
 # Eval-only checks of updates from a flake: the rebuild carries the
 # configuration's name and --impure, the collector and the menu cap are
-# set, and a flake without a configuration name is refused.
+# set on the loader in use, and a flake without a configuration name is
+# refused.
 {
   pkgs,
   self,
@@ -12,13 +13,13 @@ let
   inherit (lib) assertMsg;
 
   evaluate =
-    settings:
+    loader: settings:
     (lib.nixosSystem {
       modules = [
         self.nixosModules.updates
+        loader
         {
           nixpkgs.hostPlatform = pkgs.stdenv.hostPlatform.system;
-          boot.loader.grub.enable = false;
           fileSystems."/".device = "none";
           system.stateVersion = "26.11";
           losos.common.updates = settings // {
@@ -28,19 +29,29 @@ let
       ];
     }).config;
 
-  appliance = evaluate {
+  grub.boot.loader.grub.devices = [ "nodev" ];
+  systemdBoot.boot.loader = {
+    grub.enable = false;
+    systemd-boot.enable = true;
+  };
+
+  appliance = evaluate grub {
     flake = "git+file:///etc/nixos#install";
     allowReboot = true;
   };
-  pure = evaluate {
+  pure = evaluate grub {
     flake = "github:example/system#desktop";
     impure = false;
     generations = 3;
   };
+  uefi = evaluate systemdBoot { flake = "git+file:///etc/nixos#install"; };
   # The type refuses a flake with no `#name`; tryEval sees the throw.
-  unnamed = builtins.tryEval (evaluate { flake = "git+file:///etc/nixos"; }).system.autoUpgrade.flake;
+  unnamed =
+    builtins.tryEval
+      (evaluate grub { flake = "git+file:///etc/nixos"; }).system.autoUpgrade.flake;
 
   upgrade = appliance.system.autoUpgrade;
+  loaders = c: c.boot.loader;
 
   check =
     name: assertions:
@@ -58,12 +69,13 @@ in
     (assertMsg (
       appliance.nix.gc.options == "--delete-older-than 14d"
     ) "the collector keeps every generation")
-    (assertMsg (appliance.boot.loader.grub.configurationLimit == 5) "GRUB's menu is not capped")
+    (assertMsg ((loaders appliance).grub.configurationLimit == 5) "GRUB's menu is not capped")
     (assertMsg (
-      appliance.boot.loader.systemd-boot.configurationLimit == 5
+      (loaders uefi).systemd-boot.configurationLimit == 5
     ) "systemd-boot's menu is not capped")
+    (assertMsg ((loaders uefi).grub.configurationLimit == 100) "an unused GRUB's cap is changed")
     (assertMsg (!(lib.elem "--impure" pure.system.autoUpgrade.flags)) "a pure rebuild passes --impure")
-    (assertMsg (pure.boot.loader.grub.configurationLimit == 3) "the cap is not passed on")
+    (assertMsg ((loaders pure).grub.configurationLimit == 3) "the cap is not passed on")
     (assertMsg (!pure.system.autoUpgrade.allowReboot) "the machine reboots by default")
     (assertMsg (!unnamed.success) "a flake without a configuration name is accepted")
   ];
