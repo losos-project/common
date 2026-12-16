@@ -74,6 +74,29 @@ in
           default = true;
           description = "Whether TRIM reaches the disk through the mapping.";
         };
+        unlock = mkOption {
+          type = types.enum [
+            "tpm2"
+            "keyFile"
+            "none"
+          ];
+          default = "none";
+          description = ''
+            How the initrd opens the volume.
+
+            - `tpm2`: from a TPM2 token enrolled in the LUKS2 header after
+              the format (`systemd-cryptenroll`); crypttab gets
+              `tpm2-device=auto` and the initrd TPM2 support.
+            - `keyFile`: from {option}`passwordFile`, copied into the initrd
+              as `/crypto_keyfile.bin`. The initrd lives on the unencrypted
+              ESP, so the key is only as safe as the disk.
+            - `none`: the system sets the unlock up itself (a Clevis pin, a
+              typed passphrase).
+
+            The two are exclusive: systemd-cryptsetup given both a key file
+            and `tpm2-device=` reads the file as a sealed TPM2 blob.
+          '';
+        };
       };
 
       format = mkOption {
