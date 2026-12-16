@@ -1,0 +1,38 @@
+# Documents and notes as MDX or Markdown, read without running any of it,
+# to sanitized HTML. Built natively for a server that hands the HTML on
+# (an export through Pandoc, a page drawn with no script) and, with the
+# `wasm` feature, for the browser through wasm-bindgen, so a preview and an
+# export come out of the same code. The rules are in README.md.
+[package]
+name = "losos-mdx"
+version = "0.1.0"
+description = "MDX and Markdown to sanitized HTML: a fixed component set, no expressions, no imports, nothing executed"
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+# The browser package: the contract exported through wasm-bindgen.
+wasm = ["dep:wasm-bindgen"]
+
+[dependencies]
+# markdown-rs: CommonMark, GFM, front matter, maths and MDX's JSX, to mdast.
+markdown = { version = "1", features = ["serde"] }
+# The last word on the HTML: an allowlist of tags, attributes and URL schemes.
+ammonia = "4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Front matter is YAML.
+serde_yaml = "0.9"
+# TeX to MathML, so an equation needs no script.
+math-core = "0.9.0"
+# Pinned to nixpkgs' wasm-bindgen-cli, which refuses a module built against
+# any other version.
+wasm-bindgen = { version = "=0.2.127", optional = true }
+
+[lints]
+workspace = true

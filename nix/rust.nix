@@ -1,5 +1,7 @@
 # The workspace's gate: rustfmt, clippy with warnings denied, and the tests,
 # in one derivation so a check never passes on a stale build of another.
+# losos-mdx is also linted for wasm32 with its `wasm` feature, the
+# browser build whose exports only exist there.
 { pkgs, self }:
 pkgs.rustPlatform.buildRustPackage {
   pname = "losos-common-rust";
@@ -14,6 +16,7 @@ pkgs.rustPlatform.buildRustPackage {
     runHook preBuild
     cargo fmt --all --check
     cargo clippy --workspace --all-targets --offline -- -D warnings
+    cargo clippy -p losos-mdx --features wasm --target wasm32-unknown-unknown --offline -- -D warnings
     runHook postBuild
   '';
   checkPhase = ''
