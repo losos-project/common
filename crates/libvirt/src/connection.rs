@@ -30,16 +30,16 @@ impl Uri {
 /// turns; open another to make them side by side.
 #[derive(Debug)]
 pub struct Connection {
-    stream: Mutex<Stream>,
+    pub(crate) stream: Mutex<Stream>,
 }
 
 #[derive(Debug)]
 pub(crate) struct Stream {
-    socket: UnixStream,
-    serial: u32,
+    pub(crate) socket: UnixStream,
+    pub(crate) serial: u32,
     /// Set when a call died halfway, so the next one fails at once instead
     /// of reading the rest of the last one's reply as its own.
-    broken: bool,
+    pub(crate) broken: bool,
 }
 
 impl Connection {
@@ -153,7 +153,7 @@ impl Stream {
     }
 
     /// The next message, without its length word.
-    fn read_packet(&mut self) -> Result<Vec<u8>> {
+    pub(crate) fn read_packet(&mut self) -> Result<Vec<u8>> {
         let mut length = [0; 4];
         self.socket.read_exact(&mut length)?;
         let length = usize::try_from(u32::from_be_bytes(length))

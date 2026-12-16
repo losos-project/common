@@ -10,6 +10,10 @@ pub enum Kind {
     Call,
     /// The reply to one.
     Reply,
+    /// A piece of a stream, which a call opened.
+    Stream,
+    /// A gap in a sparse stream.
+    StreamHole,
 }
 
 impl Kind {
@@ -19,17 +23,21 @@ impl Kind {
         match self {
             Kind::Call => 0,
             Kind::Reply => 1,
+            Kind::Stream => 3,
+            Kind::StreamHole => 6,
         }
     }
 }
 
-/// `enum virNetMessageStatus`, the two a reply carries.
+/// `enum virNetMessageStatus`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Status {
     /// The call worked.
     Ok,
     /// libvirt answered with an error.
     Error,
+    /// More of a stream follows.
+    Continue,
 }
 
 impl Status {
@@ -39,6 +47,7 @@ impl Status {
         match self {
             Status::Ok => 0,
             Status::Error => 1,
+            Status::Continue => 2,
         }
     }
 }
@@ -71,6 +80,16 @@ impl Header {
             kind: Kind::Call.number(),
             serial,
             status: Status::Ok.number(),
+        }
+    }
+
+    /// The header of a piece of the stream that `call` opened.
+    #[must_use]
+    pub fn stream(call: &Header, kind: Kind, status: Status) -> Header {
+        Header {
+            kind: kind.number(),
+            status: status.number(),
+            ..*call
         }
     }
 
@@ -110,6 +129,15 @@ impl Header {
             serial: from.u32()?,
             status: from.u32()?,
         })
+    }
+
+    /// Whether this ends the stream `call` opened, or fails it.
+    #[must_use]
+    pub fn closes(&self, call: &Header) -> bool {
+        (self.kind == Kind::Stream.number() || self.kind == Kind::Reply.number())
+            && self.serial == call.serial
+            && self.program == call.program
+            && self.procedure == call.procedure
     }
 
     /// Whether this is the reply to `call`. A keepalive or an event nobody

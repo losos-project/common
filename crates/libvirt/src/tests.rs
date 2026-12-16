@@ -4,4 +4,6 @@
 mod daemon;
 mod live;
 mod session;
+mod storage;
 mod transport;
+mod upload;
