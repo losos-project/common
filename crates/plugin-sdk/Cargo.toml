@@ -1,0 +1,19 @@
+[package]
+name = "losos-plugin"
+version = "0.1.0"
+description = "Write a plugin for the LosOS plugin host: the host's imports as plain Rust, and the export macro"
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+# The guest side of wit/: the plugin is built for wasm32-unknown-unknown
+# with no WASI, so these bindings are its only way out.
+wit-bindgen = { version = "0.63", default-features = false, features = ["macros", "realloc", "std"] }
+serde = "1"
+serde_json = "1"
+thiserror = "2"
+
+[lints]
+workspace = true
