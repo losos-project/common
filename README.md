@@ -17,6 +17,9 @@ models. Where the systems differ, it takes an option instead of guessing.
 | `crates/report` (`losos-report-core`): problem reports as GitHub issues, with the text, fingerprints, redaction and the device-flow sign-in behind a `Transport` each caller implements | Rust crate, `no_std` | LosOS's `report` plugin and installer; Desktop's `losos-report` and installer |
 | `modules/branding`: the salmon, the palette, the boot pictures, a Plymouth boot screen and the start-up sound, as `losos.common.branding`; `lib.branding` for the salmon and palette alone | NixOS module | LosOS, LosOS Desktop |
 | [`modules/hardening`](modules/hardening) (`nixosModules.hardening`) | NixOS module, `losos.common.hardening.*`: KSPP kernel command line and sysctls, a module block list that also refuses explicit `modprobe`, lockdown, the IOMMU, BPF JIT hardening, hardened_malloc, and AppArmor, no SMT and USBGuard as opt-ins. Eval checks in `checks.nix` | LosOS, Desktop |
+| [`modules/disko`](modules/disko) (`losos.common.disko`): the disk layout as disko devices: tmpfs root, ESP at `/boot`, BIOS boot partition, a persistent volume (one partition or an LVM pool over every disk with a fill percentage, optionally LUKS2) and swap | NixOS module, with disko's | LosOS, Desktop |
+| [`modules/impermanence`](modules/impermanence) (`losos.common.impermanence`): the persisted directories and files, the volume needed for boot, and their sources made by numeric id | NixOS module, with impermanence's | LosOS, Desktop |
+| [`modules/updates`](modules/updates) (`losos.common.updates`): a scheduled `nixos-rebuild` from `<flake>#<name>`, `--impure` for per-machine files, garbage collection and the boot menu's generation cap | NixOS module | LosOS, Desktop |
 
 ## Using it
 
