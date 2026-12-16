@@ -1,0 +1,99 @@
+// The contract between a host daemon and the plugins that do its work.
+//
+// The host is small: it owns the listener, who a caller is and which
+// section of its route table a route sits in. Everything else is a plugin:
+// a WebAssembly component, loaded only from a read-only directory, that
+// answers the routes its manifest lists and reaches the machine only
+// through the imports in this package.
+//
+// Every import is checked against the plugin's manifest (<name>.json beside
+// <name>.wasm) before the host acts on it: a file outside the manifest's
+// roots, a program it does not list, a URL outside its endpoints or a unit
+// without its prefix is `denied`, whatever the plugin asks. A plugin has no
+// WASI, so it has no other way out.
+//
+// One call is one fresh instance. Nothing in a plugin's memory outlives the
+// call; what must is a file, an entry in `cache`, or a job.
+package losos:plugin@0.1.0;
+
+interface types {
+  /// Header names are lower case; values are the bytes as received, which
+  /// for every header the host passes on is ASCII.
+  type headers = list<tuple<string, string>>;
+
+  /// A person the host's sign-in knows, as it has them at the moment of
+  /// the call.
+  record person {
+    /// The sign-in name.
+    name: string,
+    display-name: string,
+    /// Every group the person is in, the administrators' included.
+    groups: list<string>,
+    /// An administrator.
+    admin: bool,
+  }
+
+  /// Who the host says made the call. The host has already decided the
+  /// caller may reach the route; a plugin narrows further if it must
+  /// (a person's own account, say), never widens.
+  variant principal {
+    /// A public route, or the front proxy on an internal one: nobody
+    /// signed in.
+    anonymous,
+    /// The host's spare key, the administrator token. Opens every section.
+    spare,
+    /// Someone the host's sign-in knows, or a terminal call made with
+    /// their token.
+    person(person),
+    /// The edge the owner let manage this machine.
+    edge,
+    /// The host itself: a bus method, a timer, a job, the daemon starting.
+    host,
+  }
+
+  record caller {
+    principal: principal,
+    /// The client's address as the front proxy saw it, or the peer's.
+    remote: string,
+    /// The route's section in the host's route table.
+    section: string,
+  }
+
+  record request {
+    /// Upper case: GET, POST, PUT, DELETE.
+    method: string,
+    /// The path as requested, without the query and still percent-encoded;
+    /// `params` holds its segments decoded.
+    path: string,
+    /// The manifest route that matched, e.g. `/api/look/widgets/{id}`.
+    route: string,
+    /// The `{name}` segments of `route`, decoded.
+    params: list<tuple<string, string>>,
+    /// The raw query string, without the `?`. Empty when there is none.
+    query: string,
+    /// The request's headers minus the credentials (`authorization`,
+    /// `cookie`), which the host has already spent.
+    headers: headers,
+    /// The whole body, at most the route's `maxBody` bytes.
+    body: list<u8>,
+    caller: caller,
+  }
+
+  record response {
+    status: u16,
+    headers: headers,
+    body: list<u8>,
+  }
+
+  /// Why a host call did not do what was asked.
+  variant error {
+    /// Outside what the plugin's manifest grants. The words say which rule.
+    denied(string),
+    /// The file, unit, lock or key is not there.
+    not-found,
+    /// It was tried and failed; the words are for the journal, not a page.
+    failed(string),
+    /// The call's deadline, or the operation's own, passed first.
+    timed-out,
+  }
+}
