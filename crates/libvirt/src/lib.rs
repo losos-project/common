@@ -6,16 +6,22 @@
 
 mod calls;
 mod connection;
+mod define;
 mod domain;
 mod error;
+mod storage;
 mod transient;
+mod upload;
 pub mod wire;
 pub mod xdr;
 
 pub use connection::{Connection, Uri};
+pub use define::Undefine;
 pub use domain::Domain;
 pub use error::{Error, ErrorCode, Result};
+pub use storage::{Pool, Volume};
 pub use transient::StartFlag;
+pub use upload::Sparse;
 pub use wire::{AuthType, Header, Kind, Limit, Procedure, Program, Status};
 pub use xdr::{Decoder, Encoder};
 
