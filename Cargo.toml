@@ -18,6 +18,10 @@ all = { level = "deny", priority = -1 }
 pedantic = { level = "deny", priority = -1 }
 perf = { level = "deny", priority = -1 }
 too_many_lines = "deny"
+# Only in what wit-bindgen generates for the plugin SDK: it lifts a list
+# with `Vec::from_raw_parts(ptr, len, len)`, which is right there. An unsafe
+# fn, so no hand-written code here can call it (unsafe_code is forbidden).
+same_length_and_capacity = "allow"
 
 [profile.release]
 codegen-units = 1
