@@ -60,6 +60,8 @@ let
     desktop
     halium
     optIns
+    signed
+    signedBaseline
     closed
     ;
 in
@@ -166,4 +168,31 @@ in
     (assertMsg (!closed.security.allowUserNamespaces) "user namespaces stay open")
     (assertMsg (sysctl closed "net.ipv4.conf.all.rp_filter" == 1) "rp_filter is not strict")
   ];
+
+  hardening-module-signatures =
+    let
+      image = plain signed.system.build.kernelImage;
+      writer = plain signed.boot.bootspec.writer;
+      count = c: lib.count (p: p == "module.sig_enforce=1") (params c);
+    in
+    check "module-signatures" [
+      # Off by default: no image, no extra link, the bootspec writer stays nixpkgs'.
+      (assertMsg (!(defaults.system.build ? kernelImage)) "a kernel image is built by default")
+      (assertMsg (
+        !(
+          lib.hasInfix "kernel" (plain defaults.boot.bootspec.writer)
+          && lib.hasInfix "linux-image" (plain defaults.boot.bootspec.writer)
+        )
+      ) "the bootspec names a relinked image by default")
+      # On, with or without the baseline, enforcement is on the command line once.
+      (assertMsg (count signed == 1) "module.sig_enforce=1 is not on the command line once")
+      (assertMsg (count signedBaseline == 1) "the baseline and the image both add module.sig_enforce=1")
+      # The relinked kernel is the one the toplevel links and the bootspec names.
+      (assertMsg (lib.hasInfix "linux-image" image) "the kernel image is not a rebuildImage")
+      (assertMsg (lib.hasInfix "ln -sf ${image} $out/kernel" (plain signed.system.systemBuilderCommands)) "the toplevel's kernel link is not the relinked image")
+      (assertMsg (lib.hasInfix "--arg kernel ${image}" writer) "the bootspec is not pointed at the relinked image")
+      (assertMsg (
+        failing signed == [ ] && failing signedBaseline == [ ]
+      ) "assertions fail: ${toString (failing signed)}")
+    ];
 }

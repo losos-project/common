@@ -7,7 +7,7 @@ use crate::http::{Reply, Request};
 use crate::journal::{Journal, Page};
 use crate::params::Params;
 use crate::query::{Limit, Query};
-use crate::redact::Redactor;
+use losos_redact::Redactor;
 use serde_json::json;
 
 /// Everything the reader knows at start.
@@ -29,7 +29,7 @@ impl<G: Gate> Logs<G> {
         Self {
             journal,
             catalogue,
-            redactor: Redactor::new(),
+            redactor: Redactor::new(losos_redact::Source::Log),
             gate,
             unit: unit.to_string(),
         }
@@ -48,7 +48,7 @@ impl<G: Gate> Logs<G> {
     /// The redactor for this request, hiding the gate's secrets too.
     #[must_use]
     pub fn redactor(&self) -> Redactor {
-        self.redactor.with_secrets(self.gate.secrets())
+        self.redactor.clone().with_literals(self.gate.secrets())
     }
 
     /// The filter in `query`, with the reader's own default unit.

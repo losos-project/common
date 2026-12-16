@@ -11,8 +11,8 @@ publish.workspace = true
 # Unit lists and journalctl's JSON output.
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-# The patterns redaction hides.
-regex = "1"
+# The one redactor both systems share.
+losos-redact = { path = "../redact" }
 # A line's time in the machine's own time zone.
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 # The query strings of the three routes.

@@ -8,7 +8,7 @@
 use crate::catalogue::Units;
 use crate::entry::Entry;
 use crate::query::{Query, Span};
-use crate::redact::Redactor;
+use losos_redact::Redactor;
 use std::io::{BufRead, BufReader, Read};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};

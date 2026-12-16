@@ -1,6 +1,6 @@
 //! One line of the journal, as journalctl's JSON output gives it.
 
-use crate::redact::Redactor;
+use losos_redact::Redactor;
 use serde_json::Value;
 
 /// One line of the journal, redacted.
