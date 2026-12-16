@@ -116,6 +116,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-unit-watch"
+version = "0.1.0"
+
+[[package]]
 name = "matchers"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
