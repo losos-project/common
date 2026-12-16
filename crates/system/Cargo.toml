@@ -1,0 +1,16 @@
+[package]
+name = "losos-system"
+version = "0.1.0"
+description = "System administration without root: the daemon that manages units and updates after polkit says yes, and the client that asks it"
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+zbus = "5"
+futures-lite = "2"
+nix = { version = "0.30", default-features = false, features = ["fs"] }
+
+[lints]
+workspace = true
