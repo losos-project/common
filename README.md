@@ -15,14 +15,11 @@ models. Where the systems differ, it takes an option instead of guessing.
 | Part | Kind | Used by |
 | ---- | ---- | ------- |
 | `crates/report` (`losos-report-core`): problem reports as GitHub issues, with the text, fingerprints, redaction and the device-flow sign-in behind a `Transport` each caller implements | Rust crate, `no_std` | LosOS's `report` plugin and installer; Desktop's `losos-report` and installer |
-<<<<<<< HEAD
 | [`crates/logs`](crates/logs) (`losos-logs`): a machine's journal for an admin page, read through journalctl and redacted by `losos-redact` before search (never `--grep`), downloads, and the `/internal/logs/excerpt` contract that refuses forwarded requests; no web framework, and the sign-in behind a `Gate` each caller implements | Rust crate | LosOS's `losos-logs` |
-=======
 | [`crates/trace`](crates/trace) (`losos-trace`): tracing to stderr, each line prefixed with its syslog priority on a journal stream so journald files it at that priority | Rust crate | LosOS's services |
 | [`crates/grow`](crates/grow) (`losos-grow`): grow a mounted ext4 on LVM, optionally under LUKS, into the volume group's free extents: lvextend with `+`, cryptsetup resize, resize2fs, planned as data | Rust crate | LosOS's `losos-ctl grow` |
 | [`crates/credentials`](crates/credentials) (`losos-credentials`): the systemd-creds store: list the registry's credentials without their values, make a new value, seal one a person gives, adopt an older plaintext file; sealing and randomness behind `Seal` and `Entropy` | Rust crate | LosOS's lososd |
 | [`crates/unit-watch`](crates/unit-watch) (`losos-unit-watch`): start a job as a systemd-run transient unit, watch it to its exit code and re-attach after the daemon restarts; the outcome goes to the caller's `Record` | Rust crate | LosOS's lososd (rebuilds, backups) |
->>>>>>> origin/main
 | `modules/branding`: the salmon, the palette, the boot pictures, a Plymouth boot screen and the start-up sound, as `losos.common.branding`; `lib.branding` for the salmon and palette alone | NixOS module | LosOS, LosOS Desktop |
 | [`modules/boot-assessment`](modules/boot-assessment) (`nixosModules.boot-assessment`) | NixOS module, `losos.common.bootAssessment`: GRUB counts a new generation's tries in its environment block and falls back to the last generation that passed the health gate; `panic=` and an initrd watchdog make a failed start end in a reboot. No systemd-boot or systemd boot counting. Eval, program and GRUB syntax checks; UEFI and BIOS VM tests outside `checks` | LosOS; Desktop once it boots with GRUB |
 | [`modules/hardening`](modules/hardening) (`nixosModules.hardening`) | NixOS module, `losos.common.hardening.*`: KSPP kernel command line and sysctls, a module block list that also refuses explicit `modprobe`, lockdown, the IOMMU, BPF JIT hardening, hardened_malloc, and AppArmor, no SMT and USBGuard as opt-ins. Eval checks in `checks.nix` | LosOS, Desktop |
