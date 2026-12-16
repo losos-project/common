@@ -1,0 +1,16 @@
+[package]
+name = "losos-libvirt"
+version = "0.1.0"
+description = "libvirt's own RPC protocol over the daemon's unix socket, in plain Rust with no C library"
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+# No dependencies on purpose: XDR for a dozen calls is a page of code, and
+# nothing here links libvirt.so, whose Xen and ipxe closure would follow it
+# into every image.
+[dependencies]
+
+[lints]
+workspace = true
