@@ -58,7 +58,7 @@ fn cursors_are_checked() {
 
 #[test]
 fn entries_say_who_wrote_them() {
-    let r = Redactor::new();
+    let r = Redactor::new(losos_redact::Source::Log);
     let e = Entry::parse(
         r#"{"__CURSOR":"s=1;i=2","__REALTIME_TIMESTAMP":"1761739201000000","MESSAGE":"up","PRIORITY":"6","_SYSTEMD_UNIT":"lososd.service","_PID":"42"}"#,
         &r,
@@ -139,13 +139,17 @@ fn a_page_is_oldest_first_with_the_way_back() {
     let journal = fake(dir.path(), &lines);
     let mut q = query();
     q.limit = 3;
-    let page = journal.read(&q, &Redactor::new()).unwrap();
+    let page = journal
+        .read(&q, &Redactor::new(losos_redact::Source::Log))
+        .unwrap();
     let got: Vec<&str> = page.entries.iter().map(|e| e.message.as_str()).collect();
     assert_eq!(got, ["line 2", "line 3", "line 4"]);
     assert_eq!(page.older.as_deref(), Some("s=1;i=2"));
     assert_eq!(page.newer.as_deref(), Some("s=1;i=4"));
     q.limit = 10;
-    let page = journal.read(&q, &Redactor::new()).unwrap();
+    let page = journal
+        .read(&q, &Redactor::new(losos_redact::Source::Log))
+        .unwrap();
     assert_eq!(page.entries.len(), 5);
     assert_eq!(page.older, None);
 }
@@ -157,7 +161,9 @@ fn the_text_filter_never_sees_a_secret() {
     let journal = fake(dir.path(), &lines);
     let mut q = query();
     q.text = "HUNTER2".into();
-    let page = journal.read(&q, &Redactor::new()).unwrap();
+    let page = journal
+        .read(&q, &Redactor::new(losos_redact::Source::Log))
+        .unwrap();
     let got: Vec<&str> = page.entries.iter().map(|e| e.message.as_str()).collect();
     assert_eq!(got, ["hunter2 alone"]);
 }
@@ -168,7 +174,9 @@ fn following_keeps_its_place() {
     let journal = fake(dir.path(), &[]);
     let mut q = query();
     q.after = Some("s=1;i=9".into());
-    let page = journal.read(&q, &Redactor::new()).unwrap();
+    let page = journal
+        .read(&q, &Redactor::new(losos_redact::Source::Log))
+        .unwrap();
     assert_eq!(page.entries.len(), 0);
     assert_eq!(page.newer.as_deref(), Some("s=1;i=9"));
 }
@@ -180,11 +188,15 @@ fn a_failure_says_why() {
         dir.path(),
         "#!/bin/sh\necho 'No journal files were opened' >&2\nexit 1\n",
     );
-    let err = journal.read(&query(), &Redactor::new()).unwrap_err();
+    let err = journal
+        .read(&query(), &Redactor::new(losos_redact::Source::Log))
+        .unwrap_err();
     assert_eq!(err, "No journal files were opened");
     let mut q = query();
     q.span = Some(Span::Previous);
     let journal = script(dir.path(), "#!/bin/sh\necho 'no such boot' >&2\nexit 1\n");
-    let page = journal.read(&q, &Redactor::new()).unwrap();
+    let page = journal
+        .read(&q, &Redactor::new(losos_redact::Source::Log))
+        .unwrap();
     assert_eq!(page.entries.len(), 0);
 }

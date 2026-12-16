@@ -1,10 +1,10 @@
-//! What redaction hides and what it leaves.
+//! What a log line loses before it leaves the box's journal.
 
-use losos_logs::Redactor;
+use losos_redact::{Redactor, Source};
 
 fn r(line: &str) -> String {
-    Redactor::new()
-        .with_secrets(["c0ffee-spare-key-0001".to_string()])
+    Redactor::new(Source::Log)
+        .with_literals(["c0ffee-spare-key-0001".to_owned()])
         .line(line)
 }
 
@@ -18,6 +18,7 @@ fn ordinary_lines_are_left_alone() {
         "/nix/store/0c7rbz7ahsmm5kgfx1brhbpvh9cmym6p-losos-ctl-0.1.0/bin/lososd",
         "commit 4b825dc642cb6eb9a060e54bf8d69288fbee4904 pushed",
         "password policy: at least 12 characters",
+        "env npm_config_registry_url=x npm_config_user_agent_string",
     ] {
         assert_eq!(r(line), line, "{line}");
     }
@@ -31,8 +32,8 @@ fn the_spare_key_is_hidden_wherever_it_is() {
 }
 
 #[test]
-fn short_secrets_are_not_literals() {
-    let short = Redactor::new().with_secrets(["abc".to_string()]);
+fn short_literals_are_left_out() {
+    let short = Redactor::new(Source::Log).with_literals(["abc".to_owned()]);
     assert_eq!(short.line("abc def"), "abc def");
 }
 

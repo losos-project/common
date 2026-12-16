@@ -53,6 +53,15 @@
       network.reversePathFilter = 1;
     };
   };
+  signed = {
+    losos.common.hardening.moduleSignatures.embedCertificates = true;
+  };
+  signedBaseline = {
+    losos.common.hardening = {
+      enable = true;
+      moduleSignatures.embedCertificates = true;
+    };
+  };
   closed = {
     losos.common.hardening = {
       enable = true;
