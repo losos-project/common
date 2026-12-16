@@ -1,0 +1,45 @@
+// HTTP to the manifest's endpoints.
+
+/// HTTP to the manifest's `http` endpoints, and nothing else. An endpoint is
+/// an origin (`http://127.0.0.1:11434`, `https://registry.example`) or a
+/// Unix socket (`unix:/run/losos-search/cloud.sock`); a URL is allowed when
+/// it starts with one. Redirects are not followed.
+interface http {
+  use types.{error, headers};
+
+  record outgoing {
+    method: string,
+    /// For a socket endpoint: `unix:/path/to.sock` followed by the request
+    /// path, e.g. `unix:/run/x.sock/search?q=a`.
+    url: string,
+    headers: headers,
+    body: list<u8>,
+    /// For the whole exchange, body included. 30 s when absent, never past
+    /// the call's own deadline.
+    timeout-ms: option<u32>,
+  }
+
+  /// A body read as it arrives, for answers that stream.
+  resource body {
+    /// Up to `max` more bytes; `none` at the end.
+    read: func(max: u32) -> result<option<list<u8>>, error>;
+  }
+
+  record streamed {
+    status: u16,
+    headers: headers,
+    body: body,
+  }
+
+  record incoming {
+    status: u16,
+    headers: headers,
+    body: list<u8>,
+  }
+
+  /// The whole answer, its body at most `max-body` bytes (the rest is an
+  /// error, not a silent cut).
+  fetch: func(request: outgoing, max-body: u64) -> result<incoming, error>;
+  /// The answer's head, and its body as a stream.
+  send: func(request: outgoing) -> result<streamed, error>;
+}

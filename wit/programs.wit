@@ -1,0 +1,67 @@
+// Programs, run to completion or as transient systemd units.
+
+/// Programs the manifest's `exec` list names, run to completion with a clean
+/// environment (PATH and what `env` adds). Never a shell.
+interface exec {
+  use types.{error};
+
+  record command {
+    /// A name from the manifest's `exec` list, resolved against the host's
+    /// PATH, or an absolute path the list names.
+    program: string,
+    args: list<string>,
+    env: list<tuple<string, string>>,
+    stdin: option<list<u8>>,
+    /// A directory under one of the plugin's `files` roots.
+    cwd: option<string>,
+    /// Killed after this long. 60 s when absent, never past the call's own
+    /// deadline.
+    timeout-ms: option<u32>,
+    /// Run as this uid, where the manifest's `exec` entry allows it.
+    uid: option<u32>,
+  }
+
+  record output {
+    /// The exit code, or -1 when a signal ended it.
+    status: s32,
+    /// At most 16 MiB each; the rest is cut.
+    stdout: list<u8>,
+    stderr: list<u8>,
+  }
+
+  run: func(command: command) -> result<output, error>;
+}
+
+/// Transient systemd units: work that outlives a call, like a rebuild or a
+/// backup. The unit's name must start with the manifest's `units.prefix`,
+/// and its program must be on `units.programs`.
+interface units {
+  use types.{error};
+
+  record spec {
+    /// The whole unit name without `.service`, e.g. `losos-backup-1234`.
+    name: string,
+    /// Program and arguments. The program is checked like `exec`'s.
+    argv: list<string>,
+    /// `--property=` settings, e.g. `ProtectHome=yes`. Exec*, User=,
+    /// Group= and DynamicUser= are the host's business and refused.
+    properties: list<string>,
+    env: list<tuple<string, string>>,
+    /// Where stdout and stderr go: a file under a `files` root the plugin
+    /// may write.
+    log: option<string>,
+  }
+
+  enum unit-state {
+    /// Starting, running or stopping.
+    running,
+    succeeded,
+    failed,
+    /// No such unit: never started, or garbage-collected after it ended.
+    absent,
+  }
+
+  start: func(spec: spec) -> result<_, error>;
+  state: func(name: string) -> result<unit-state, error>;
+  stop: func(name: string) -> result<_, error>;
+}
