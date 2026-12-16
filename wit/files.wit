@@ -1,0 +1,57 @@
+// The file system, under the manifest's roots. `list` is a WIT keyword,
+// so the directory listing is `read-dir`.
+
+/// Files under the manifest's `files` roots. Paths are absolute and
+/// normalised (no `.`, `..` or `//`); a path that leaves its root through a
+/// symlink is denied.
+interface files {
+  use types.{error};
+
+  enum kind { file, dir, symlink, other }
+
+  record metadata {
+    kind: kind,
+    size: u64,
+    /// The permission bits, e.g. 0o600.
+    mode: u32,
+    uid: u32,
+    gid: u32,
+    /// Seconds since the Unix epoch.
+    modified: u64,
+  }
+
+  record entry {
+    name: string,
+    kind: kind,
+  }
+
+  record write-options {
+    /// The new file's permission bits. 0o644 when absent.
+    mode: option<u32>,
+    /// Hand the file to this uid (and its primary group). Only where the
+    /// root grants `chown`.
+    owner: option<u32>,
+    /// Create missing parent directories (0o755, root's).
+    create-dirs: bool,
+  }
+
+  /// The whole file. At most 64 MiB.
+  read: func(path: string) -> result<list<u8>, error>;
+  /// At most `max` bytes from the end of the file.
+  read-tail: func(path: string, max: u32) -> result<list<u8>, error>;
+  /// Replace the file atomically: a temporary beside it, fsync, rename.
+  write: func(path: string, data: list<u8>, options: write-options) -> result<_, error>;
+  /// Add to the end of the file, creating it (0o600) when missing.
+  append: func(path: string, data: list<u8>) -> result<_, error>;
+  /// A file or an empty directory. `not-found` when already gone.
+  remove: func(path: string) -> result<_, error>;
+  /// A directory and everything in it. `not-found` when already gone.
+  remove-tree: func(path: string) -> result<_, error>;
+  rename: func(src: string, dst: string) -> result<_, error>;
+  /// With its parents, 0o755 unless `mode` says otherwise. Fine when it
+  /// is there.
+  create-dir: func(path: string, mode: option<u32>) -> result<_, error>;
+  read-dir: func(dir: string) -> result<list<entry>, error>;
+  /// Without following a final symlink.
+  stat: func(path: string) -> result<metadata, error>;
+}
