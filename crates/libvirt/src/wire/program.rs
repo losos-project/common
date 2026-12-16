@@ -47,6 +47,22 @@ pub enum Procedure {
     DomainGetState,
     /// `REMOTE_PROC_CONNECT_LIST_ALL_DOMAINS`.
     ConnectListAllDomains,
+    /// `REMOTE_PROC_DOMAIN_DEFINE_XML`.
+    DomainDefineXml,
+    /// `REMOTE_PROC_DOMAIN_UNDEFINE_FLAGS`.
+    DomainUndefineFlags,
+    /// `REMOTE_PROC_STORAGE_POOL_REFRESH`.
+    StoragePoolRefresh,
+    /// `REMOTE_PROC_STORAGE_POOL_LOOKUP_BY_NAME`.
+    StoragePoolLookupByName,
+    /// `REMOTE_PROC_STORAGE_VOL_CREATE_XML`.
+    StorageVolCreateXml,
+    /// `REMOTE_PROC_STORAGE_VOL_DELETE`.
+    StorageVolDelete,
+    /// `REMOTE_PROC_STORAGE_VOL_LOOKUP_BY_NAME`.
+    StorageVolLookupByName,
+    /// `REMOTE_PROC_STORAGE_VOL_UPLOAD`.
+    StorageVolUpload,
     /// `QEMU_PROC_DOMAIN_AGENT_COMMAND`.
     QemuDomainAgentCommand,
 }
@@ -78,6 +94,14 @@ impl Procedure {
             Procedure::DomainIsActive => 150,
             Procedure::DomainGetState => 212,
             Procedure::ConnectListAllDomains => 273,
+            Procedure::DomainDefineXml => 11,
+            Procedure::DomainUndefineFlags => 231,
+            Procedure::StoragePoolRefresh => 83,
+            Procedure::StoragePoolLookupByName => 84,
+            Procedure::StorageVolCreateXml => 93,
+            Procedure::StorageVolDelete => 94,
+            Procedure::StorageVolLookupByName => 95,
+            Procedure::StorageVolUpload => 208,
         }
     }
 }

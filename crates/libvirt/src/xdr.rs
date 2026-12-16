@@ -22,6 +22,18 @@ impl Encoder {
         self
     }
 
+    /// An unsigned `hyper`.
+    pub fn u64(&mut self, value: u64) -> &mut Self {
+        self.bytes.extend_from_slice(&value.to_be_bytes());
+        self
+    }
+
+    /// A signed `hyper`.
+    pub fn i64(&mut self, value: i64) -> &mut Self {
+        self.bytes.extend_from_slice(&value.to_be_bytes());
+        self
+    }
+
     /// A `string` or variable-length `opaque`: its length, its bytes, and
     /// zeros up to the next word. One over 4 GiB fails at the message limit.
     pub fn string(&mut self, value: &str) -> &mut Self {

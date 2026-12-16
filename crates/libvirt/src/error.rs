@@ -31,6 +31,10 @@ pub enum Error {
 pub enum ErrorCode {
     /// `VIR_ERR_NO_DOMAIN`: no machine of that name.
     NoDomain,
+    /// `VIR_ERR_NO_STORAGE_POOL`: no pool of that name.
+    NoStoragePool,
+    /// `VIR_ERR_NO_STORAGE_VOL`: no volume of that name in the pool.
+    NoStorageVol,
     /// `VIR_ERR_OPERATION_INVALID`: not applicable now, such as a guest
     /// agent call to a machine that is not running.
     OperationInvalid,
@@ -44,6 +48,8 @@ impl ErrorCode {
     pub fn number(self) -> i32 {
         match self {
             ErrorCode::NoDomain => 42,
+            ErrorCode::NoStoragePool => 49,
+            ErrorCode::NoStorageVol => 50,
             ErrorCode::OperationInvalid => 55,
             ErrorCode::AgentUnresponsive => 86,
         }
