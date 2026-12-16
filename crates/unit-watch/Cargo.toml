@@ -1,0 +1,14 @@
+# Watch a systemd-run transient unit to done or failed, and re-attach after
+# the watching daemon restarts. What the outcome means is the caller's: it
+# records it through a trait.
+[package]
+name = "losos-unit-watch"
+version = "0.1.0"
+description = "Start a systemd-run transient unit, watch it to its exit code, and re-attach after a restart"
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
