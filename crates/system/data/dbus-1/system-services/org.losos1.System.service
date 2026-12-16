@@ -1,0 +1,5 @@
+[D-BUS Service]
+Name=org.losos1.System
+SystemdService=losos-system.service
+Exec=/bin/false
+User=losos-system
