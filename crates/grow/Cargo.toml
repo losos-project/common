@@ -1,0 +1,14 @@
+# Online growth of the persistent volume: lvextend, cryptsetup resize and
+# resize2fs, in that order, planned as data so the order is tested without a
+# disk. The caller runs the commands and names the volume.
+[package]
+name = "losos-grow"
+version = "0.1.0"
+description = "Grow a mounted ext4 volume on LVM, optionally under LUKS, into its volume group's free extents"
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
