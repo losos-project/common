@@ -1,0 +1,38 @@
+// What a plugin exports, and the world it lives in.
+
+/// What a plugin answers.
+interface handler {
+  use types.{request, response};
+
+  /// One request to a route the manifest lists. A trap is a 500 whose
+  /// detail goes to the journal.
+  handle: func(request: request) -> response;
+}
+
+/// What a plugin does when nobody is asking.
+interface background {
+  /// A timer from the manifest's `timers` fired, or `start` once when
+  /// the host starts. One tick of a timer at a time; a tick still running
+  /// when the next is due skips that one.
+  tick: func(timer: string);
+  /// A job this plugin spawned.
+  run: func(kind: string, input: list<u8>);
+}
+
+world plugin {
+  import log;
+  import clock;
+  import random;
+  import config;
+  import files;
+  import exec;
+  import units;
+  import http;
+  import lock;
+  import cache;
+  import jobs;
+  import dispatch;
+
+  export handler;
+  export background;
+}
