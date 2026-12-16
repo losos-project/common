@@ -2,7 +2,8 @@
 # in one derivation so a check never passes on a stale build of another.
 # The plugin SDK (crates/plugin-sdk) is also linted for wasm32, the target
 # plugins are built for, where its bindings export and import for real.
-# losos-mdx is also linted for wasm32 with its `wasm` feature, the
+# losos-mdx and losos-sheets-core are also linted for wasm32 with their
+# `wasm` feature, the
 # browser build whose exports only exist there.
 { pkgs, self }:
 pkgs.rustPlatform.buildRustPackage {
@@ -20,6 +21,7 @@ pkgs.rustPlatform.buildRustPackage {
     cargo clippy --workspace --all-targets --offline -- -D warnings
     cargo clippy -p losos-plugin --target wasm32-unknown-unknown --offline -- -D warnings
     cargo clippy -p losos-mdx --features wasm --target wasm32-unknown-unknown --offline -- -D warnings
+    cargo clippy -p losos-sheets-core --features wasm --target wasm32-unknown-unknown --offline -- -D warnings
     runHook postBuild
   '';
   checkPhase = ''
