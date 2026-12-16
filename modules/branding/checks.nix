@@ -31,6 +31,7 @@ let
             };
             swatches.accent = palette.accent;
           };
+          losos.common.branding.grub.version = "v0.0.0";
         }
       )
     ];
@@ -65,6 +66,9 @@ pkgs.lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "x86_64-linux") {
     ln -s ${art.swim { frames = 2; }} $out/swim
     ln -s ${branding.splash.theme} $out/theme
     ln -s ${branding.sound} $out/sound.wav
+    ln -s ${branding.grub.theme} $out/grub
+    test -s ${branding.grub.theme}/dejavu-bold-16.pf2
+    grep -q 'desktop-image: "background.png"' ${branding.grub.theme}/theme.txt
     grep -q '^name = "LosOS";$' ${branding.splash.theme}/share/plymouth/themes/losos/losos.script
     test "$(head -c 4 ${branding.sound})" = RIFF
   '';

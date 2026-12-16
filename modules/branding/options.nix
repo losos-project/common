@@ -36,6 +36,33 @@ in
       that returns one. Only the ones a system uses are built.
     '' (import ./art.nix { inherit pkgs lib brand; } // import ./motion.nix { inherit pkgs brand; });
 
+    grub = {
+      name = mkOption {
+        type = types.str;
+        default = "LosOS";
+        description = "The name GRUB's theme shows above the menu.";
+      };
+      version = mkOption {
+        type = types.str;
+        default = "";
+        example = "v0.8.0";
+        description = "The release GRUB's theme shows under the name.";
+      };
+      theme =
+        readOnly types.package
+          ''
+            boot.loader.grub.theme: the menu on the salmon card, from the name
+            and version above (grub.nix). Its background.png is the splash.
+          ''
+          (
+            import ./grub.nix {
+              inherit pkgs;
+              inherit (cfg) art palette;
+              inherit (cfg.grub) name version;
+            }
+          );
+    };
+
     sound = readOnly types.package ''
       The start-up sound as a 48 kHz, 16-bit stereo WAV: the launch film's
       closing bars, synthesised at build time (sound/render.py). How and
