@@ -13,24 +13,53 @@
 {
   description = "Code shared by LosOS and LosOS Desktop";
 
-  inputs.nixpkgs.url = "https://channels.nixos.org/nixos-unstable/nixexprs.tar.xz";
+  inputs = {
+    nixpkgs.url = "https://channels.nixos.org/nixos-unstable/nixexprs.tar.xz";
+    # The upstream modules modules/disko and modules/impermanence build on.
+    # A system that takes them as inputs of its own sets `follows` on these,
+    # so one copy of each module is imported.
+    disko.url = "github:nix-community/disko";
+    disko.inputs.nixpkgs.follows = "nixpkgs";
+    impermanence.url = "github:nix-community/impermanence";
+    impermanence.inputs.nixpkgs.follows = "nixpkgs";
+    # Only impermanence's own tests use Home Manager.
+    impermanence.inputs.home-manager.follows = "";
+  };
 
   outputs =
-    { self, nixpkgs }:
+    {
+      self,
+      nixpkgs,
+      disko,
+      impermanence,
+    }:
     let
       systems = [
         "x86_64-linux"
         "aarch64-linux"
       ];
       forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
+
+      # Upstream modules a module of ours imports, by our module's name.
+      # Imported by path, so a system that also imports them (through the
+      # same `follows`) gets each one once.
+      upstream = {
+        disko = [ disko.nixosModules.disko ];
+        impermanence = [ (import ./nix/impermanence.nix impermanence) ];
+      };
     in
     {
       # Every directory under modules/ is one NixOS module, by its name.
-      nixosModules = nixpkgs.lib.mapAttrs (name: _: import ./modules/${name}) (
-        nixpkgs.lib.filterAttrs (_: kind: kind == "directory") (
-          if builtins.pathExists ./modules then builtins.readDir ./modules else { }
-        )
-      );
+      nixosModules =
+        nixpkgs.lib.mapAttrs
+          (name: _: {
+            imports = upstream.${name} or [ ] ++ [ ./modules/${name} ];
+          })
+          (
+            nixpkgs.lib.filterAttrs (_: kind: kind == "directory") (
+              if builtins.pathExists ./modules then builtins.readDir ./modules else { }
+            )
+          );
 
       # Plain data for builds outside a NixOS configuration: the salmon,
       # its credits and the palette (modules/branding/brand.nix).
