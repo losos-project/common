@@ -27,6 +27,7 @@ models. Where the systems differ, it takes an option instead of guessing.
 | [`modules/impermanence`](modules/impermanence) (`losos.common.impermanence`): the persisted directories and files, the volume needed for boot, and their sources made by numeric id | NixOS module, with impermanence's | LosOS, Desktop |
 | [`modules/updates`](modules/updates) (`losos.common.updates`): a scheduled `nixos-rebuild` from `<flake>#<name>`, `--impure` for per-machine files, garbage collection and the boot menu's generation cap | NixOS module | LosOS, Desktop |
 | [`crates/system`](crates/system) (`losos-system`) and [`modules/system-control`](modules/system-control) (`losos.common.systemControl`): administration without root. `losos-systemd` runs as its own account on the system bus, asks polkit about each caller and then starts, stops, restarts and reloads units or starts the update units; `losos-system` is the command that asks it. The update units are options (`systemd-sysupdate` on Desktop, a rebuild unit on LosOS); `exclusive` makes it the only way to manage units | Rust crate and NixOS module. Eval checks; a VM test outside `checks` | Desktop (replaces `pm system`); LosOS |
+| [`modules/hidden-services`](modules/hidden-services) (`losos.common.hiddenServices`): Tor and I2P addresses for a list of services, given as Nix data or a file another program writes: `losos-hidden-sync` writes a torrc fragment and i2pd tunnels, reloads the daemon and collects the addresses. Eval and sync checks | NixOS module | LosOS (box and edge) |
 
 ## Using it
 
