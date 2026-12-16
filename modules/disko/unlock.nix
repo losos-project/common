@@ -1,5 +1,7 @@
 # How the initrd opens the persistent volume (persist.encryption.unlock),
 # and the LVM activation an LVM pool needs before cryptsetup looks for it.
+# Only for the system that boots from the layout: with disko.enableConfig
+# off (an installer that formats it) there is no volume to open.
 { config, lib, ... }:
 
 let
@@ -9,11 +11,10 @@ let
   initrdKey = "/crypto_keyfile.bin";
 in
 {
-  config = lib.mkIf cfg.enable (
+  config = lib.mkIf (cfg.enable && config.disko.enableConfig) (
     lib.mkMerge [
       (lib.mkIf (encryption.enable && unlock == "tpm2") {
         boot.initrd.systemd.tpm2.enable = true;
-        boot.initrd.luks.devices.${encryption.name}.crypttabExtraOpts = [ "tpm2-device=auto" ];
       })
       # Not disko's settings.keyFile: disko formats with that in preference
       # to passwordFile, and the initrd's copy never exists on the installer.
