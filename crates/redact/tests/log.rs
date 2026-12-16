@@ -32,6 +32,12 @@ fn the_spare_key_is_hidden_wherever_it_is() {
 }
 
 #[test]
+fn short_literals_are_left_out() {
+    let short = Redactor::new(Source::Log).with_literals(["abc".to_owned()]);
+    assert_eq!(short.line("abc def"), "abc def");
+}
+
+#[test]
 fn named_values_are_hidden() {
     assert_eq!(r("password=hunter2 next"), "password=[hidden] next");
     assert_eq!(r("client_secret: abc123"), "client_secret: [hidden]");
