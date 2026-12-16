@@ -65,6 +65,12 @@
       # its credits and the palette (modules/branding/brand.nix).
       lib.branding = import ./modules/branding/brand.nix;
 
+      # The command and daemon of modules/system-control, for a system that
+      # wants them without the module.
+      packages = forAllSystems (pkgs: {
+        losos-system = pkgs.callPackage ./nix/system.nix { };
+      });
+
       formatter = forAllSystems (pkgs: pkgs.nixfmt-tree);
 
       # A module's own checks live beside it in modules/<name>/checks.nix,
