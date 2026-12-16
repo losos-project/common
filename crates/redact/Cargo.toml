@@ -1,0 +1,14 @@
+[package]
+name = "losos-redact"
+version = "0.1.0"
+description = "One text redactor for the box and the desktop: finds secrets in screen text and log lines and hides them"
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+regex = "1"
+
+[lints]
+workspace = true

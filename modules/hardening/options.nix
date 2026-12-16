@@ -68,12 +68,29 @@ in
       '';
     };
 
-    moduleSignatures.enforce = off ''
-      `module.sig_enforce=1`: the kernel loads only signed modules. Turn it
-      on only where the booted kernel image carries the certificates of
-      every module the system installs; nixpkgs' kernel image carries none,
-      and with it the kernel would load no module at all.
-    '';
+    moduleSignatures = {
+      enforce = off ''
+        `module.sig_enforce=1`: the kernel loads only signed modules. Turn it
+        on only where the booted kernel image carries the certificates of
+        every module the system installs; nixpkgs' kernel image carries none,
+        and with it the kernel would load no module at all.
+        `embedCertificates` builds such an image and turns this on.
+      '';
+      embedCertificates = off ''
+        Enforce module signatures the way LosOS Desktop does. Off by
+        default; needs a kernel that supports module signing
+        (`CONFIG_MODULE_SIG`, nixpkgs' kernels do) and one built by
+        nixpkgs' `rebuildImage`; adds a second link of the kernel image to
+        every rebuild, with the certificate of every module in
+        `system.modulesTree` inserted; and has not been tested on the
+        LosOS box's on-device rebuild. It sets `enforce`, links the image
+        as `$toplevel/kernel` and in `system.build.kernelImage`, and points
+        the bootspec at it, which systemd-boot reads and GRUB does not. A
+        boot path that takes another kernel, such as a UKI, uses
+        `system.build.kernelImage` itself; if the plain kernel boots with
+        `enforce` on, no module loads.
+      '';
+    };
 
     iommu = {
       enable = on ''
