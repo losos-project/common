@@ -143,3 +143,13 @@ fn a_date_is_words_in_the_documents_language_then_the_readers() {
             .contains(">28. októbra 2026</time>")
     );
 }
+
+#[test]
+fn an_explicit_link_keeps_its_whole_address() {
+    let doc = "see <https://example.com/a[^1]> now\n\n[^1]: Note\n";
+    let html = Flavour::Md.render(doc, &Plain).unwrap().html;
+    assert!(
+        html.contains("href=\"https://example.com/a[^1]\""),
+        "{html}"
+    );
+}
