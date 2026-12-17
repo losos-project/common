@@ -9,11 +9,13 @@
 impermanence:
 let
   source = "${impermanence}/nixos.nix";
-  text = builtins.readFile source;
+  text = builtins.unsafeDiscardStringContext (builtins.readFile source);
   read = "mkIf (!config.boot.initrd.systemd.enable)";
   guarded = "mkIf (!(let r = builtins.tryEval config.boot.initrd.systemd.enable; in if r.success then r.value else true))";
   # The module's own files, which a copy elsewhere in the store must name
-  # by their place in impermanence's tree.
+  # by their place in impermanence's tree. The copy takes that place as an
+  # argument rather than naming it in its text: a store path written into
+  # builtins.toFile is not valid under lazy trees (Determinate Nix, CI).
   siblings = [
     "lib.nix"
     "mount-file.bash"
@@ -21,12 +23,17 @@ let
     "home-manager.nix"
     "create-directories.bash"
   ];
+  copy = builtins.toFile "impermanence-nixos.nix" (
+    "dir:\n"
+    + builtins.replaceStrings ([ read ] ++ map (f: "./${f}") siblings) (
+      [ guarded ] ++ map (f: "(dir + \"/${f}\")") siblings
+    ) text
+  );
 in
 if builtins.replaceStrings [ read ] [ "" ] text == text then
   source
 else
-  builtins.toFile "impermanence-nixos.nix" (
-    builtins.replaceStrings ([ read ] ++ map (f: "./${f}") siblings) (
-      [ guarded ] ++ map (f: "${impermanence}/${f}") siblings
-    ) text
-  )
+  {
+    _file = source;
+    imports = [ (import copy "${impermanence}") ];
+  }
