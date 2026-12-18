@@ -3,6 +3,7 @@
 //! the strings the element table lets through. `sanitize/` then checks
 //! the result once more.
 
+mod footnotes;
 mod jsx;
 mod jsx_blocks;
 mod leaf;
@@ -15,6 +16,7 @@ mod tracker;
 mod tracker_keys;
 mod writer;
 
+pub(crate) use footnotes::Layout;
 pub use reserved::Reserved;
 pub(crate) use text::{Html, Tree};
 
@@ -22,7 +24,7 @@ use crate::date::Lang;
 use crate::flavour::Flavour;
 use crate::outcome::{Heading, Link, Problem};
 use crate::parsed::{Attributes, Parsed, Resolver};
-use markdown::mdast::{self, Node};
+use markdown::mdast::Node;
 use std::collections::HashMap;
 
 /// Draws the reserved `losos:` elements a pass put in the tree.
@@ -40,8 +42,8 @@ pub struct Writer<'a> {
     hook: Option<&'a dyn Hook>,
     attributes: &'a Attributes,
     definitions: HashMap<String, (String, Option<String>)>,
-    footnotes: Vec<(String, &'a mdast::FootnoteDefinition)>,
-    footnote_numbers: HashMap<String, usize>,
+    /// The footnotes, and where they are written.
+    notes: footnotes::Notes<'a>,
     slugs: HashMap<String, usize>,
     headings: Vec<Heading>,
     links: Vec<Link>,
@@ -76,7 +78,7 @@ impl Output {
         parsed: &Parsed,
         resolver: &dyn Resolver,
         hook: Option<&dyn Hook>,
-        lang: Lang,
+        (lang, layout): (Lang, Layout),
     ) -> Output {
         let figures = crate::figures::Numbering::count(&parsed.tree);
         let mut w = Writer {
@@ -86,8 +88,7 @@ impl Output {
             hook,
             attributes: &parsed.attributes,
             definitions: HashMap::new(),
-            footnotes: Vec::new(),
-            footnote_numbers: HashMap::new(),
+            notes: footnotes::Notes::new(layout),
             slugs: figures.ids().map(|id| (id.to_string(), 1)).collect(),
             headings: Vec::new(),
             links: Vec::new(),
