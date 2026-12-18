@@ -34,6 +34,8 @@ pub enum Element {
     Chart,
     Mention,
     Date,
+    Issue,
+    Board,
     Abbr,
     Br,
     Kbd,
@@ -50,10 +52,10 @@ impl Element {
     #[must_use]
     pub fn all() -> &'static [Element] {
         use Element::{
-            Abbr, Br, Button, Callout, Cell, Chart, Column, Columns, Comment, Date, Details, Embed,
-            Equation, Figure, Footer, Header, Kbd, LetterPart, ListOfFigures, Mark, Mention, Notes,
-            PageBreak, PageNumber, Ref, Row, Slide, Small, Strike, Sub, Sup, Tab, Table,
-            TableOfContents, Tabs, Underline,
+            Abbr, Board, Br, Button, Callout, Cell, Chart, Column, Columns, Comment, Date, Details,
+            Embed, Equation, Figure, Footer, Header, Issue, Kbd, LetterPart, ListOfFigures, Mark,
+            Mention, Notes, PageBreak, PageNumber, Ref, Row, Slide, Small, Strike, Sub, Sup, Tab,
+            Table, TableOfContents, Tabs, Underline,
         };
         &[
             Callout,
@@ -83,6 +85,8 @@ impl Element {
             Chart,
             Mention,
             Date,
+            Issue,
+            Board,
             Abbr,
             Br,
             Kbd,
@@ -118,6 +122,7 @@ impl Element {
                     | Element::Date
                     | Element::Embed
                     | Element::Equation
+                    | Element::Issue
                     | Element::Mention
                     | Element::PageNumber
                     | Element::Ref
@@ -155,6 +160,8 @@ impl Element {
             Element::Chart => "Chart",
             Element::Mention => "Mention",
             Element::Date => "Date",
+            Element::Issue => "Issue",
+            Element::Board => "Board",
             Element::Abbr => "abbr",
             Element::Br => "br",
             Element::Kbd => "kbd",

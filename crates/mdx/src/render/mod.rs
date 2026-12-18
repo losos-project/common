@@ -11,6 +11,8 @@ mod node;
 mod props;
 mod reserved;
 mod text;
+mod tracker;
+mod tracker_keys;
 mod writer;
 
 pub use reserved::Reserved;
