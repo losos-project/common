@@ -96,6 +96,8 @@ impl<'a> Writer<'a> {
                 self.raw("</span>");
             }
             Element::Date => self.date(node, props),
+            Element::Issue => self.issue(node, props, flow),
+            Element::Board => self.board(node, props),
             Element::Br => self.raw("<br>"),
             Element::Abbr => {
                 match props.get("title") {
