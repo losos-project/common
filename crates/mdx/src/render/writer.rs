@@ -143,11 +143,7 @@ impl<'a> Writer<'a> {
                     .entry(d.identifier.to_lowercase())
                     .or_insert((d.url.clone(), d.title.clone()));
             }
-            Node::FootnoteDefinition(f)
-                if !self.footnotes.iter().any(|(id, _)| *id == f.identifier) =>
-            {
-                self.footnotes.push((f.identifier.clone(), f));
-            }
+            Node::FootnoteDefinition(f) => self.notes.define(f),
             _ => {}
         }
         if let Some(children) = node.children() {
