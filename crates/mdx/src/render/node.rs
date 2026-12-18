@@ -72,7 +72,7 @@ impl<'a> Writer<'a> {
                 }
             }
             Node::Definition(_) | Node::FootnoteDefinition(_) | Node::Yaml(_) | Node::Toml(_) => {}
-            Node::FootnoteReference(f) => self.footnote_reference(f),
+            Node::FootnoteReference(f) => self.footnote_call(f),
             Node::Table(t) => self.table(node, t),
             Node::TableRow(_) | Node::TableCell(_) => self.children(node),
             Node::Html(h) => self.raw(&h.value),

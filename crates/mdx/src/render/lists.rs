@@ -1,6 +1,6 @@
-//! Lists, GFM tables and footnotes.
+//! Lists and GFM tables.
 
-use super::{Html, Writer};
+use super::Writer;
 use markdown::mdast::{self, AlignKind, Node};
 
 impl<'a> Writer<'a> {
@@ -88,52 +88,5 @@ impl<'a> Writer<'a> {
             self.raw("</tbody>");
         }
         self.close("table");
-    }
-
-    pub(super) fn footnote_reference(&mut self, f: &mdast::FootnoteReference) {
-        if self.footnotes.iter().any(|(id, _)| *id == f.identifier) {
-            let next = self.footnote_numbers.len() + 1;
-            let n = *self
-                .footnote_numbers
-                .entry(f.identifier.clone())
-                .or_insert(next);
-            let id = Html::slug(&f.identifier);
-            self.raw(&format!(
-                "<sup><a href=\"#fn-{id}\" id=\"fnref-{id}\" class=\"footnote-ref\">{n}</a></sup>"
-            ));
-        } else {
-            self.text(&format!(
-                "[^{}]",
-                f.label.as_deref().unwrap_or(&f.identifier)
-            ));
-        }
-    }
-
-    /// The footnotes the text referred to, in the order it did.
-    pub(crate) fn footnote_section(&mut self) {
-        if self.footnote_numbers.is_empty() {
-            return;
-        }
-        let mut used: Vec<(usize, &'a mdast::FootnoteDefinition)> = self
-            .footnotes
-            .iter()
-            .filter_map(|(id, f)| self.footnote_numbers.get(id).map(|n| (*n, *f)))
-            .collect();
-        used.sort_by_key(|(n, _)| *n);
-        self.raw("<section class=\"footnotes\"><ol>");
-        for (_, f) in used {
-            let id = Html::slug(&f.identifier);
-            self.raw(&format!("<li id=\"fn-{id}\">"));
-            let was = self.tight;
-            self.tight = false;
-            for c in &f.children {
-                self.node(c);
-            }
-            self.tight = was;
-            self.raw(&format!(
-                " <a href=\"#fnref-{id}\" class=\"footnote-backref\">\u{21a9}</a></li>"
-            ));
-        }
-        self.raw("</ol></section>");
     }
 }
