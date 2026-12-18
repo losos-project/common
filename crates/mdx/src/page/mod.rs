@@ -30,7 +30,7 @@ pub use spec::{BlockProp, BlockSpec, PageSpec, PropSpec, Registry};
 use crate::flavour::Flavour;
 use crate::outcome::Error;
 use crate::parsed::{Plain, Rendered};
-use crate::render::{Hook, Html, Reserved, Writer};
+use crate::render::{Hook, Html, Layout, Reserved, Writer};
 use crate::sanitize::Allowlist;
 use markdown::mdast::Node;
 use place::Placing;
@@ -64,7 +64,7 @@ impl PageSpec {
         Wrap::text(&mut parsed.tree);
         parsed.problems = problems;
         // Its placeholders are kept by the page allowlist.
-        Ok(parsed.finish(&Plain, Some(&PageHook), Allowlist::Page))
+        Ok(parsed.finish(&Plain, Some(&PageHook), Allowlist::Page, Layout::Screen))
     }
 }
 

@@ -129,6 +129,19 @@ numbered item carries its `id`, made plain like a heading's, or
 to>` is a link to it named by its number, a problem when nothing has that
 id; numbers are counted before writing, so a reference may come first.
 
+## Footnotes
+
+Footnotes are set "pod čiarou", as Slovak papers set them
+(`src/render/footnotes.rs`): every citation (`[^label]`) is a note of its
+own, numbered through the document in reading order, so a source cited
+twice gets two numbers and its note is written twice. `render` writes the
+notes after the document in `section.footnotes` (`li#fn-N`, linked from
+`sup.footnote-ref a#fnref-N`), for a screen. `Parsed::render_paged` writes
+each note where it is cited instead, as `span.footnote-text#fn-N`, for a
+paged layout that moves it to the foot of its page: LosOS Cloud's PDF
+export hands that to WeasyPrint with `float: footnote`. A citation inside
+a note, or of a note nobody wrote, stays text.
+
 ## Pages
 
 `PageSpec::render(source)` reads a page of LosOS's admin UI or an app.

@@ -4,7 +4,8 @@
 use crate::date::Lang;
 use crate::flavour::Flavour;
 use crate::outcome::{Error, Heading, Link, Problem};
-use crate::render::{Hook, Output};
+use crate::render::{Hook, Layout, Output};
+use crate::sanitize::Allowlist;
 use markdown::mdast::Node;
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -97,7 +98,14 @@ impl Parsed {
     /// pass put in the tree to `hook`.
     #[must_use]
     pub fn render_with(&self, resolver: &dyn Resolver, hook: Option<&dyn Hook>) -> Rendered {
-        self.finish(resolver, hook, crate::sanitize::Allowlist::Document)
+        self.finish(resolver, hook, Allowlist::Document, Layout::Screen)
+    }
+
+    /// Writes the document out for paper: each footnote in place, as
+    /// `span.footnote-text`, for the layout to move to its page's foot.
+    #[must_use]
+    pub fn render_paged(&self, resolver: &dyn Resolver) -> Rendered {
+        self.finish(resolver, None, Allowlist::Document, Layout::Paged)
     }
 
     /// Writes the tree out and runs an allowlist over the HTML.
@@ -105,7 +113,8 @@ impl Parsed {
         &self,
         resolver: &dyn Resolver,
         hook: Option<&dyn Hook>,
-        allowlist: crate::sanitize::Allowlist,
+        allowlist: Allowlist,
+        layout: Layout,
     ) -> Rendered {
         let (properties, properties_error) = Self::properties(self.front_matter.as_deref());
         let lang = properties
@@ -114,7 +123,7 @@ impl Parsed {
             .and_then(|l| l.as_str())
             .or(self.lang.as_deref())
             .map_or(Lang::En, Lang::from_tag);
-        let out = Output::write(self, resolver, hook, lang);
+        let out = Output::write(self, resolver, hook, (lang, layout));
         let mut problems = self.problems.clone();
         problems.extend(out.problems);
         problems.sort_by_key(|p| (p.place.line, p.place.column));
