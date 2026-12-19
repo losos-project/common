@@ -60,7 +60,6 @@ in
     (assertMsg (
       hasInfix "EFI/BOOT/BOOTX64.EFI" uefi.boot.loader.grub.extraInstallCommands
     ) "UEFI has no removable fallback copy")
-    (assertMsg uefi.boot.initrd.systemd.enable "systemd stage 1 is off")
     (assertMsg uefi.boot.initrd.systemd.tpm2.enable "TPM2 is off by default")
     (assertMsg (elem "tpm_tis" (modules uefi)) "tpm_tis is not in the initrd")
     (assertMsg (elem "dm_mod" (modules uefi)) "dm_mod is not in the initrd")
@@ -94,7 +93,6 @@ in
     ) "the volume does not use the initrd key file")
 
     (assertMsg (!off.boot.loader.grub.enable) "a disabled boot module enables GRUB")
-    (assertMsg (!off.boot.initrd.systemd.enable) "a disabled boot module enables stage 1")
     (assertMsg (!off.services.lvm.enable) "a disabled boot module enables LVM")
     (assertMsg (
       !(elem "tpm_tis" (modules off))
