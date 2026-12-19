@@ -54,8 +54,7 @@ in
 {
   startup-sound-eval = check "eval" [
     (assertMsg (
-      enabled.losos.common.startupSound.sound.outPath
-      == enabled.losos.common.branding.sound.outPath
+      enabled.losos.common.startupSound.sound.outPath == enabled.losos.common.branding.sound.outPath
     ) "the sound is not the brand's")
     (assertMsg (
       (unit enabled).wantedBy == [ "multi-user.target" ]
@@ -75,8 +74,6 @@ in
     (assertMsg (
       custom.losos.common.startupSound.sound.outPath == customSound.outPath
     ) "the custom sound is not used")
-    (assertMsg (
-      !(off.systemd.services ? losos-startup-sound)
-    ) "a disabled sound still has a unit")
+    (assertMsg (!(off.systemd.services ? losos-startup-sound)) "a disabled sound still has a unit")
   ];
 }

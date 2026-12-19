@@ -1,5 +1,10 @@
 # GRUB on either firmware and the removable UEFI fallback copy.
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   cfg = config.losos.common.boot;
@@ -14,9 +19,7 @@ in
     boot.loader.grub = {
       enable = true;
       efiSupport = !cfg.bios;
-      devices = lib.mkDefault (
-        if cfg.bios then [ (builtins.head cfg.targetDrives) ] else [ "nodev" ]
-      );
+      devices = lib.mkDefault (if cfg.bios then [ (builtins.head cfg.targetDrives) ] else [ "nodev" ]);
       # Firmware that forgets its boot entries (a cleared CMOS, a board that
       # keeps only the removable path) still finds GRUB at
       # EFI/BOOT/BOOTX64.EFI. grub-install writes its image only when GRUB

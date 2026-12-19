@@ -1,6 +1,11 @@
 # systemd stage-1 initrd, its kernel modules, TPM2 and LVM wiring, the
 # optional latest kernel and the non-TPM key file secret.
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   cfg = config.losos.common.boot;
@@ -58,8 +63,12 @@ in
       persist.keyFile = "/crypto_keyfile.bin";
     };
 
-    # Impermanence bind-mounts from /persist, so /persist must be mounted
-    # before the sysroot is populated.
-    fileSystems."/persist".neededForBoot = true;
+    # Impermanence bind-mounts from the persistent volume, so it must be
+    # mounted before the sysroot is populated. Only a system that sets
+    # persistMount has one: touching fileSystems unconditionally would
+    # create a partial entry that fails evaluation on its missing fsType.
+    fileSystems = lib.mkIf (cfg.persistMount != null) {
+      ${cfg.persistMount}.neededForBoot = true;
+    };
   };
 }

@@ -78,5 +78,18 @@ in
         crypttab to the layout.
       '';
     };
+
+    persistMount = mkOption {
+      type = types.nullOr types.str;
+      default = null;
+      example = "/persist";
+      description = ''
+        Where the persistent volume is mounted. A system with one sets its
+        mountpoint here, and it is marked `neededForBoot` because
+        impermanence's bind mounts are made from the initrd. `null`, the
+        default, marks nothing: a system without a persistent volume
+        (such as the desktop image) gets no partial `fileSystems` entry.
+      '';
+    };
   };
 }
