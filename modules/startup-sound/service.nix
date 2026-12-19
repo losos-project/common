@@ -1,5 +1,10 @@
 # The startup sound's unit, its playback script and the shutdown marker.
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   cfg = config.losos.common.startupSound;

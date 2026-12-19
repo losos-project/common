@@ -50,18 +50,10 @@ let
 in
 {
   tls-groups-eval = check "eval" [
-    (assertMsg (
-      hasInfix "ssl_ecdh_curve ${groups};" (http nginxOn)
-    ) "the HTTP context does not set the groups")
-    (assertMsg (
-      hasInfix "ssl_ecdh_curve ${groups};" (stream nginxOn)
-    ) "the stream context does not set the groups")
-    (assertMsg (
-      !(declared nginxOff)
-    ) "nginx off still gets the directive")
-    (assertMsg (
-      !(declared off)
-    ) "the disabled module still sets the directive")
+    (assertMsg (hasInfix "ssl_ecdh_curve ${groups};" (http nginxOn)) "the HTTP context does not set the groups")
+    (assertMsg (hasInfix "ssl_ecdh_curve ${groups};" (stream nginxOn)) "the stream context does not set the groups")
+    (assertMsg (!(declared nginxOff)) "nginx off still gets the directive")
+    (assertMsg (!(declared off)) "the disabled module still sets the directive")
     (assertMsg (
       hasInfix "ssl_ecdh_curve X25519:prime256v1;" (http custom)
       && hasInfix "ssl_ecdh_curve X25519:prime256v1;" (stream custom)
