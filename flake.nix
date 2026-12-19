@@ -69,6 +69,8 @@
       # wants them without the module.
       packages = forAllSystems (pkgs: {
         losos-system = pkgs.callPackage ./nix/system.nix { };
+        cargo-losos-rules = pkgs.callPackage ./nix/cargo-losos-rules.nix { };
+        losos-sign-iso = pkgs.callPackage ./tools/sign-iso { };
       });
 
       formatter = forAllSystems (pkgs: pkgs.nixfmt-tree);
@@ -92,6 +94,7 @@
         }
         // {
           line-limit = import ./tools/check-lines { inherit pkgs self; };
+          code-rules = import ./tools/check-rules { inherit pkgs self; };
           format = pkgs.runCommand "format" { nativeBuildInputs = [ pkgs.nixfmt-tree ]; } ''
             cp -r ${self} tree && chmod -R u+w tree && cd tree
             treefmt --ci
