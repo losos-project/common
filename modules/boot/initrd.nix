@@ -12,9 +12,8 @@ in
     # own. A system that tracks an LTS sets latestKernel false.
     boot.kernelPackages = lib.mkIf cfg.latestKernel (lib.mkDefault pkgs.linuxPackages_latest);
 
-    # systemd stage 1 is a prerequisite for TPM2-based LUKS unlock, and
-    # also gives clean crypttab handling for the key file path.
-    boot.initrd.systemd.enable = true;
+    # The systemd stage 1 initrd is the only initrd left; TPM2 support is
+    # a prerequisite for TPM2-based LUKS unlock.
     boot.initrd.systemd.tpm2.enable = cfg.tpm;
 
     # With systemd stage 1 the VG must be activated before cryptsetup
