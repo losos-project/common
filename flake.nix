@@ -71,6 +71,7 @@
         losos-system = pkgs.callPackage ./nix/system.nix { };
         cargo-losos-rules = pkgs.callPackage ./nix/cargo-losos-rules.nix { };
         losos-sign-iso = pkgs.callPackage ./tools/sign-iso { };
+        losos-ringtone = import ./modules/branding/ringtone { inherit pkgs; };
       });
 
       formatter = forAllSystems (pkgs: pkgs.nixfmt-tree);
