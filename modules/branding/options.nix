@@ -69,6 +69,12 @@ in
       when it plays is each system's own.
     '' (import ./sound { inherit pkgs; });
 
+    ringtone = readOnly types.package ''
+      The default incoming call ringtone as a 48 kHz, 16-bit stereo WAV: a
+      140 BPM phonk remix of Windows Phone 8.1 Ringtones — Trance,
+      synthesised at build time (ringtone/render.py) as an 8-bar loop.
+    '' (import ./ringtone { inherit pkgs; });
+
     splash = {
       enable = lib.mkEnableOption ''
         the boot screen: Plymouth with the `losos` theme built from
