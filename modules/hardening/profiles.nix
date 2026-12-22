@@ -1,5 +1,5 @@
 # The settings each eval check in checks.nix evaluates: the defaults, the
-# baseline off, and the shapes LosOS, Desktop and a Halium build use.
+# baseline off, and the shapes LosOS and Desktop use.
 {
   defaults = {
     losos.common.hardening.enable = true;
@@ -33,15 +33,10 @@
       };
     };
   };
-  halium = {
+  noCommandLine = {
     losos.common.hardening = {
       enable = true;
       commandLine.enable = false;
-      malloc = {
-        enable = true;
-        preloadFrom = "package";
-        deviceKernel = true;
-      };
     };
   };
   optIns = {

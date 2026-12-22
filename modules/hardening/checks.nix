@@ -58,7 +58,7 @@ let
     off
     appliance
     desktop
-    halium
+    noCommandLine
     optIns
     signed
     signedBaseline
@@ -138,17 +138,13 @@ in
     (assertMsg (failing desktop == [ ]) "assertions fail: ${toString (failing desktop)}")
   ];
 
-  hardening-halium = check "halium" [
-    (assertMsg (params halium == params off) "a build without its own kernel got kernel parameters")
+  hardening-no-command-line = check "no-command-line" [
     (assertMsg (
-      sysctl halium "kernel.unprivileged_bpf_disabled" == 1
-    ) "the sysctls must apply on a vendor kernel")
+      params noCommandLine == params off
+    ) "kernel parameters are set with the command line off")
     (assertMsg (
-      halium.environment.etc."ld-nix.so.preload".source == "/run/losos/ld-nix.so.preload"
-    ) "the preload does not follow the initrd's trial")
-    (assertMsg (
-      halium.boot.initrd.systemd.services ? losos-allocator-trial
-    ) "the initrd does not try hardened_malloc")
+      sysctl noCommandLine "kernel.unprivileged_bpf_disabled" == 1
+    ) "the sysctls must apply without the command line")
   ];
 
   hardening-opt-ins = check "opt-ins" [

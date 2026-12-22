@@ -30,9 +30,8 @@ in
     commandLine = {
       enable = on ''
         Put the hardening parameters on the kernel's command line. Turn it
-        off for a build that boots a kernel it does not carry, such as a
-        Halium image on a phone's vendor kernel; the sysctls still apply
-        there.
+        off for a system that does not set its kernel's command line, such
+        as a container; the sysctls still apply there.
       '';
       memory = on ''
         KSPP allocator and stack parameters: `slab_nomerge`,
