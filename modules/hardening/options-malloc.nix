@@ -25,18 +25,5 @@
         in one process.
       '';
     };
-
-    deviceKernel = lib.mkOption {
-      type = lib.types.bool;
-      default = false;
-      description = ''
-        The device's own kernel boots, as on a Halium image, so the address
-        space and page size are unknown at build time. The library is built
-        for a 39-bit address space (512 MiB per size class, one arena), and
-        the initrd tries it in a process of its own before the system
-        preloads it from /run/losos/ld-nix.so.preload. Needs `preloadFrom`
-        `package`.
-      '';
-    };
   };
 }
