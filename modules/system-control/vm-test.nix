@@ -13,6 +13,7 @@
       losos.common.systemControl = {
         enable = true;
         exclusive = true;
+        neverStop = [ "guard.service" ];
       };
       users.users.alice = {
         isNormalUser = true;
@@ -27,6 +28,14 @@
           # Each start leaves a line.
           ExecStartPre = "${pkgs.runtimeShell} -c 'echo start >> /tmp/counted'";
           PrivateTmp = false;
+        };
+      };
+      # A protection that has to stay up.
+      systemd.services.guard = {
+        wantedBy = [ "multi-user.target" ];
+        serviceConfig = {
+          ExecStart = "${pkgs.coreutils}/bin/sleep infinity";
+          ExecReload = "${pkgs.coreutils}/bin/true";
         };
       };
       security.polkit.extraConfig = ''
@@ -63,6 +72,17 @@
             machine.fail(f"su alice -c 'losos-system start {unit}'")
         for unit in ["debug-shell", "emergency", "rescue"]:
             machine.fail(f"systemctl is-active {unit}.service")
+
+    with subtest("a unit that has to stay up is not stopped, by root's own call either"):
+        machine.wait_for_unit("guard.service")
+        pid = machine.succeed("systemctl show -P MainPID guard")
+        for verb in ["stop", "restart"]:
+            for person in ["alice", "root"]:
+                output = machine.fail(f"su {person} -c 'losos-system {verb} guard' 2>&1")
+                assert "is not allowed on this system" in output, output
+        for verb in ["start", "reload"]:
+            machine.succeed(f"su alice -c 'losos-system {verb} guard'")
+        assert machine.succeed("systemctl show -P MainPID guard") == pid
 
     with subtest("the bus starts the service on a call"):
         machine.succeed("su alice -c 'losos-system restart counted'")

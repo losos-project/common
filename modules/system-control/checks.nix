@@ -41,6 +41,7 @@ let
       reboot = "losos-reboot.service";
     };
   };
+  protecting = evaluate { losos.common.systemControl.neverStop = [ "kill-switch.service" ]; };
   off = evaluate { losos.common.systemControl.enable = lib.mkForce false; };
 
   # A VM test needs KVM, so it is not in `nix flake check`:
@@ -77,6 +78,11 @@ in
   system-control-exclusive = check "exclusive" [
     (assertMsg (hasInfix "polkit.Result.NO;" (rules exclusive)) "nobody else is refused")
     (assertMsg (hasInfix ''subject.user !== "losos-system"'' (rules exclusive)) "the account is refused too")
+  ];
+
+  system-control-never-stop = check "never-stop" [
+    (assertMsg (hasInfix "var neverStop = [];" (rules defaults)) "a unit cannot be stopped by default")
+    (assertMsg (hasInfix ''var neverStop = ["kill-switch.service"];'' (rules protecting)) "neverStop is not in the rule")
   ];
 
   system-control-update-units = check "update-units" [

@@ -84,13 +84,18 @@ in
       ''
         // The service manages units without asking anyone: it has already
         // asked polkit about its caller (org.losos1.system.*) before it
-        // does. Not the units that would make that a way to root.
+        // does. Not the units that would make that a way to root, and it
+        // does not take away the ones that have to stay up.
         polkit.addRule(function (action, subject) {
-          var never = [${quoted cfg.neverStart}];
+          var neverStart = [${quoted cfg.neverStart}];
+          var neverStop = [${quoted cfg.neverStop}];
+          var unit = action.lookup("unit");
+          var stops = ["stop", "restart"].indexOf(action.lookup("verb")) >= 0;
           if (
             action.id === "org.freedesktop.systemd1.manage-units" &&
             subject.user === "${account}" &&
-            never.indexOf(action.lookup("unit")) < 0
+            neverStart.indexOf(unit) < 0 &&
+            !(stops && neverStop.indexOf(unit) >= 0)
           ) {
             return polkit.Result.YES;
           }
