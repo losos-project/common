@@ -53,11 +53,21 @@ in
 
     neverStart = mkOption {
       type = types.listOf types.str;
-      default = [ "debug-shell.service" ];
+      default = [
+        "debug-shell.service"
+        "emergency.service"
+        "emergency.target"
+        "rescue.service"
+        "rescue.target"
+      ];
       description = ''
         Units the service never starts without being asked by the kernel's
         command line. `debug-shell.service` is a root shell with no
-        password: starting it would make managing a unit a way to root.
+        password, and the emergency and rescue shells are root shells for
+        whoever knows root's: starting one would make managing a unit a way
+        to root. polkit is asked only about the unit named, not about what
+        that one pulls in, so the targets that start a shell are listed as
+        well. A definition replaces this list; repeat it to add to it.
       '';
     };
   };
