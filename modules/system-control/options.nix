@@ -70,5 +70,19 @@ in
         well. A definition replaces this list; repeat it to add to it.
       '';
     };
+
+    neverStop = mkOption {
+      type = types.listOf types.str;
+      default = [ ];
+      example = [ "kill-switch.service" ];
+      description = ''
+        Units the service never stops or restarts, for a protection that
+        has a switch of its own and would otherwise go away unnoticed.
+        Starting and reloading them stays allowed, and a unit that runs as
+        root, such as that switch, may still stop them. Only the unit named
+        is checked: when stopping another one takes a unit here along
+        (`Requires=`, `PartOf=`), list that one too.
+      '';
+    };
   };
 }
