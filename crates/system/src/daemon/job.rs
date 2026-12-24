@@ -33,7 +33,7 @@ impl Job<'_> {
         match Self::result(&mut removed, &job).await?.as_str() {
             "done" => Ok(()),
             result => Err(fdo::Error::Failed(format!(
-                "{} {name}: {result}; journalctl -u {name} says why",
+                "{} {name}: {result}; an administrator can see why with journalctl -u {name}",
                 self.verb.as_str()
             ))),
         }
