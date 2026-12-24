@@ -61,7 +61,13 @@ in
       defaults.systemd.services.losos-system.serviceConfig.BusName == "org.losos1.System"
     ) "the unit does not own the bus name")
     (assertMsg (hasInfix "--install systemd-sysupdate.service" (exec defaults)) "sysupdate is not the default")
-    (assertMsg (hasInfix "debug-shell.service" (rules defaults)) "the debug shell can be started")
+    (assertMsg (lib.all (unit: hasInfix ''"${unit}"'' (rules defaults)) [
+      "debug-shell.service"
+      "emergency.service"
+      "emergency.target"
+      "rescue.service"
+      "rescue.target"
+    ]) "a root shell can be started")
     (assertMsg (!(hasInfix "polkit.Result.NO;" (rules defaults))) "units are exclusive by default")
     (assertMsg (builtins.elem defaults.systemd.services.losos-system.serviceConfig.User [
       "losos-system"

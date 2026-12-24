@@ -58,6 +58,12 @@
         machine.fail("su alice -c 'systemctl restart counted'")
         machine.fail("su alice -c 'systemctl start debug-shell'")
 
+    with subtest("no root shell is started, whoever polkit allows to manage units"):
+        for unit in ["debug-shell", "emergency.target", "emergency", "rescue.target", "rescue"]:
+            machine.fail(f"su alice -c 'losos-system start {unit}'")
+        for unit in ["debug-shell", "emergency", "rescue"]:
+            machine.fail(f"systemctl is-active {unit}.service")
+
     with subtest("the bus starts the service on a call"):
         machine.succeed("su alice -c 'losos-system restart counted'")
         machine.wait_until_succeeds("test $(wc -l < /tmp/counted) -eq 3")
