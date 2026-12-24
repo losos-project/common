@@ -27,6 +27,14 @@ in
           The unit `losos-system update` starts. It installs the newest
           version. Desktop updates with systemd-sysupdate; a system that
           rebuilds itself names the unit that does it.
+
+          It has to be a unit whose start ends when the update has ended,
+          and fails when the update failed: `Type=oneshot`. With any other
+          type the command returns, and `--reboot` starts the unit below,
+          while the update still runs. systemd ships
+          `systemd-sysupdate-update.service`, which the default is another
+          name for, as `Type=simple`, so a system that keeps the default
+          sets the type itself.
         '';
       };
 
