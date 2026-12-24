@@ -21,6 +21,13 @@
         group = "users";
       };
       users.users.bob.isNormalUser = true;
+      # An administrator at a text console, with no desktop to ask them.
+      users.users.carol = {
+        isNormalUser = true;
+        extraGroups = [ "wheel" ];
+        password = "correct-horse";
+      };
+      services.getty.autologinUser = "carol";
       systemd.services.counted = {
         wantedBy = [ "multi-user.target" ];
         serviceConfig = {
@@ -88,5 +95,16 @@
         machine.succeed("su alice -c 'losos-system restart counted'")
         machine.wait_until_succeeds("test $(wc -l < /tmp/counted) -eq 3")
         machine.succeed("systemctl is-active losos-system.service")
+
+    with subtest("an administrator at a terminal types the password there"):
+        machine.succeed("dmesg -n 1")
+        machine.wait_until_succeeds("pgrep -u carol -t tty1 bash")
+        # Input that is a file, as when a command is handed one, asks as well.
+        for verb, unit, redirect in [("restart", "counted", ""), ("reload", "guard", " < /dev/null")]:
+            machine.send_chars(f"clear; losos-system {verb} {unit}{redirect} && touch /tmp/{verb}ed\n")
+            machine.wait_until_tty_matches("1", rf"to {verb} {unit}\.service[\s\S]*Password:")
+            machine.fail(f"test -e /tmp/{verb}ed")
+            machine.send_chars("correct-horse\n")
+            machine.wait_until_succeeds(f"test -e /tmp/{verb}ed")
   '';
 }
