@@ -7,6 +7,7 @@
 mod calls;
 mod connection;
 mod define;
+mod devices;
 mod domain;
 mod error;
 mod storage;
@@ -17,6 +18,7 @@ pub mod xdr;
 
 pub use connection::{Connection, Uri};
 pub use define::Undefine;
+pub use devices::{AddressSource, Affect};
 pub use domain::Domain;
 pub use error::{Error, ErrorCode, Result};
 pub use storage::{Pool, Volume};

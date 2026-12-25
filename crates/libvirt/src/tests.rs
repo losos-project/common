@@ -2,6 +2,7 @@
 //! other end, and (ignored, `-- --ignored`) against the machine's libvirtd.
 
 mod daemon;
+mod devices;
 mod live;
 mod session;
 mod storage;
