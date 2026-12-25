@@ -1,0 +1,19 @@
+# The one place that knows what runs machines. Programs ask it which machine
+# is at a vsock address, and never libvirt or virsh themselves, so a machine
+# can move from libvirt to a systemd unit of its own without them noticing.
+[package]
+name = "losos-machines"
+version = "0.1.0"
+description = "The virtual machines on this computer: which one is at a vsock address, whose it is, and starting and stopping them"
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+losos-libvirt = { path = "../libvirt", version = "0.1.0" }
+# A machine's definition is libvirt's domain XML, read by namespace.
+roxmltree = "0.21.1"
+
+[lints]
+workspace = true
