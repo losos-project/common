@@ -90,12 +90,12 @@ in
           var neverStart = [${quoted cfg.neverStart}];
           var neverStop = [${quoted cfg.neverStop}];
           var unit = action.lookup("unit");
-          var stops = ["stop", "restart"].indexOf(action.lookup("verb")) >= 0;
+          var stays = ["start", "reload"].indexOf(action.lookup("verb")) >= 0;
           if (
             action.id === "org.freedesktop.systemd1.manage-units" &&
             subject.user === "${account}" &&
             neverStart.indexOf(unit) < 0 &&
-            !(stops && neverStop.indexOf(unit) >= 0)
+            (stays || neverStop.indexOf(unit) < 0)
           ) {
             return polkit.Result.YES;
           }

@@ -83,6 +83,13 @@ in
   system-control-never-stop = check "never-stop" [
     (assertMsg (hasInfix "var neverStop = [];" (rules defaults)) "a unit cannot be stopped by default")
     (assertMsg (hasInfix ''var neverStop = ["kill-switch.service"];'' (rules protecting)) "neverStop is not in the rule")
+    (assertMsg (
+      !(builtins.tryEval (
+        rules (evaluate {
+          losos.common.systemControl.neverStop = [ "kill-switch" ];
+        })
+      )).success
+    ) "a name without its suffix is taken")
   ];
 
   system-control-update-units = check "update-units" [
