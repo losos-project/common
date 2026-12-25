@@ -34,7 +34,10 @@ impl Record {
 
     /// The definitions of the machines that run now. No folder means that
     /// no unit has run one since the computer started.
-    pub(crate) fn definitions(&self) -> Result<Vec<String>> {
+    ///
+    /// # Errors
+    /// The folder or a record in it is not readable.
+    pub fn definitions(&self) -> Result<Vec<String>> {
         let entries = match fs::read_dir(&self.folder) {
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
             entries => entries.map_err(Error::Records)?,
