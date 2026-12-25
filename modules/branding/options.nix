@@ -26,15 +26,36 @@ in
       readOnly types.path "The salmon every picture is drawn from (art/salmon.png)."
         brand.salmon;
 
+    mark = mkOption {
+      type = types.path;
+      default = brand.salmon;
+      defaultText = lib.literalExpression "config.losos.common.branding.salmon";
+      description = ''
+        The system's logo, a PNG on a transparent ground: what `logo`,
+        `framed` and `card` draw, and so the boot loaders' pictures. LosOS's
+        is the salmon alone; LosOS Desktop puts a monitor behind it. The
+        moving pictures (`fish`, `swim`) are always the salmon.
+      '';
+    };
+
     palette =
       readOnly (types.attrsOf types.str) "The dark palette, as \"#rrggbb\" by name."
         brand.palette;
 
-    art = readOnly types.raw ''
-      The picture builders (art.nix and motion.nix): `logo`, `framed`,
-      `card`, `fish`, `hatch` and `swim`, each a derivation or a function
-      that returns one. Only the ones a system uses are built.
-    '' (import ./art.nix { inherit pkgs lib brand; } // import ./motion.nix { inherit pkgs brand; });
+    art =
+      readOnly types.raw
+        ''
+          The picture builders (art.nix and motion.nix): `logo`, `framed`,
+          `card`, `fish`, `hatch` and `swim`, each a derivation or a function
+          that returns one. Only the ones a system uses are built.
+        ''
+        (
+          import ./art.nix {
+            inherit pkgs lib;
+            inherit (cfg) mark;
+          }
+          // import ./motion.nix { inherit pkgs brand; }
+        );
 
     grub = {
       name = mkOption {

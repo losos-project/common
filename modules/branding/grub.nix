@@ -1,4 +1,4 @@
-# GRUB's theme for both systems: the salmon, the name and the version
+# GRUB's theme for both systems: the mark, the name and the version
 # above the menu, on the dark palette (losos.common.branding.grub.theme).
 # The pictures come from art.nix; the theme file and its fonts are drawn
 # here so LosOS and LosOS Desktop boot to the same menu.
@@ -22,7 +22,7 @@ let
     accent
     ;
 
-  # The menu in the lower half of the screen, under the salmon.
+  # The menu in the lower half of the screen, under the mark.
   theme = pkgs.writeText "theme.txt" ''
     title-text: ""
     desktop-image: "background.png"
