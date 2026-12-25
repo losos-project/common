@@ -1,7 +1,8 @@
 //! polkit's text agent for the terminal a call comes from.
 
 use std::{
-    io::{self, IsTerminal, Read},
+    fs::File,
+    io::Read,
     os::fd::AsRawFd,
     process::{Child, Command, Stdio},
 };
@@ -16,13 +17,15 @@ use nix::{
 pub struct Terminal(Child);
 
 impl Terminal {
-    /// Starts it when input is a terminal and it is installed, and waits
+    /// Starts it when there is a terminal and it is installed, and waits
     /// until it has registered, so polkit can find it when a call needs it.
+    /// It answers for this process: start it before connecting to a service
+    /// that asks polkit at once, and hold it until the service has answered.
     #[must_use]
     pub fn start() -> Option<Self> {
-        if !io::stdin().is_terminal() {
-            return None;
-        }
+        // The terminal the process belongs to, which is where the agent
+        // asks. Not standard input: that may be a file handed to the call.
+        File::open("/dev/tty").ok()?;
         let (ready, notify) = pipe2(OFlag::O_CLOEXEC).ok()?;
         // The agent closes its end of the pipe once it is registered. Only
         // that end crosses into it.
@@ -34,7 +37,7 @@ impl Terminal {
             .ok()?;
         drop(notify);
         // End of file is the answer; nothing is written.
-        let _ = std::fs::File::from(ready).read(&mut [0]);
+        let _ = File::from(ready).read(&mut [0]);
         Some(Self(child))
     }
 }

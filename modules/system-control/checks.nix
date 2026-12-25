@@ -41,6 +41,7 @@ let
       reboot = "losos-reboot.service";
     };
   };
+  protecting = evaluate { losos.common.systemControl.neverStop = [ "kill-switch.service" ]; };
   off = evaluate { losos.common.systemControl.enable = lib.mkForce false; };
 
   # A VM test needs KVM, so it is not in `nix flake check`:
@@ -61,7 +62,13 @@ in
       defaults.systemd.services.losos-system.serviceConfig.BusName == "org.losos1.System"
     ) "the unit does not own the bus name")
     (assertMsg (hasInfix "--install systemd-sysupdate.service" (exec defaults)) "sysupdate is not the default")
-    (assertMsg (hasInfix "debug-shell.service" (rules defaults)) "the debug shell can be started")
+    (assertMsg (lib.all (unit: hasInfix ''"${unit}"'' (rules defaults)) [
+      "debug-shell.service"
+      "emergency.service"
+      "emergency.target"
+      "rescue.service"
+      "rescue.target"
+    ]) "a root shell can be started")
     (assertMsg (!(hasInfix "polkit.Result.NO;" (rules defaults))) "units are exclusive by default")
     (assertMsg (builtins.elem defaults.systemd.services.losos-system.serviceConfig.User [
       "losos-system"
@@ -71,6 +78,18 @@ in
   system-control-exclusive = check "exclusive" [
     (assertMsg (hasInfix "polkit.Result.NO;" (rules exclusive)) "nobody else is refused")
     (assertMsg (hasInfix ''subject.user !== "losos-system"'' (rules exclusive)) "the account is refused too")
+  ];
+
+  system-control-never-stop = check "never-stop" [
+    (assertMsg (hasInfix "var neverStop = [];" (rules defaults)) "a unit cannot be stopped by default")
+    (assertMsg (hasInfix ''var neverStop = ["kill-switch.service"];'' (rules protecting)) "neverStop is not in the rule")
+    (assertMsg (
+      !(builtins.tryEval (
+        rules (evaluate {
+          losos.common.systemControl.neverStop = [ "kill-switch" ];
+        })
+      )).success
+    ) "a name without its suffix is taken")
   ];
 
   system-control-update-units = check "update-units" [
