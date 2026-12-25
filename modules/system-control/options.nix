@@ -4,6 +4,10 @@
 
 let
   inherit (lib) mkOption mkEnableOption types;
+
+  # A name with its suffix. systemctl adds a missing one, and polkit would
+  # then compare a name nothing has.
+  unitName = types.strMatching ".+\\.[a-z]+";
 in
 {
   options.losos.common.systemControl = {
@@ -60,7 +64,7 @@ in
     };
 
     neverStart = mkOption {
-      type = types.listOf types.str;
+      type = types.listOf unitName;
       default = [
         "debug-shell.service"
         "emergency.service"
@@ -76,11 +80,14 @@ in
         to root. polkit is asked only about the unit named, not about what
         that one pulls in, so the targets that start a shell are listed as
         well. A definition replaces this list; repeat it to add to it.
+
+        Each is the unit's own full name, such as `name@instance.service`:
+        an alias or a bare template matches nothing.
       '';
     };
 
     neverStop = mkOption {
-      type = types.listOf types.str;
+      type = types.listOf unitName;
       default = [ ];
       example = [ "kill-switch.service" ];
       description = ''
@@ -88,8 +95,10 @@ in
         has a switch of its own and would otherwise go away unnoticed.
         Starting and reloading them stays allowed, and a unit that runs as
         root, such as that switch, may still stop them. Only the unit named
-        is checked: when stopping another one takes a unit here along
-        (`Requires=`, `PartOf=`), list that one too.
+        is checked, by its own full name. Stopping or starting another one
+        can still take a unit here along (`Requires=`, `BindsTo=`,
+        `PartOf=`, `Conflicts=`), so what it protects has to hold while the
+        unit is stopped.
       '';
     };
   };
