@@ -51,6 +51,12 @@ pub enum Procedure {
     DomainDefineXml,
     /// `REMOTE_PROC_DOMAIN_UNDEFINE_FLAGS`.
     DomainUndefineFlags,
+    /// `REMOTE_PROC_DOMAIN_ATTACH_DEVICE_FLAGS`.
+    DomainAttachDeviceFlags,
+    /// `REMOTE_PROC_DOMAIN_DETACH_DEVICE_FLAGS`.
+    DomainDetachDeviceFlags,
+    /// `REMOTE_PROC_DOMAIN_INTERFACE_ADDRESSES`.
+    DomainInterfaceAddresses,
     /// `REMOTE_PROC_STORAGE_POOL_REFRESH`.
     StoragePoolRefresh,
     /// `REMOTE_PROC_STORAGE_POOL_LOOKUP_BY_NAME`.
@@ -96,6 +102,9 @@ impl Procedure {
             Procedure::ConnectListAllDomains => 273,
             Procedure::DomainDefineXml => 11,
             Procedure::DomainUndefineFlags => 231,
+            Procedure::DomainAttachDeviceFlags => 160,
+            Procedure::DomainDetachDeviceFlags => 161,
+            Procedure::DomainInterfaceAddresses => 353,
             Procedure::StoragePoolRefresh => 83,
             Procedure::StoragePoolLookupByName => 84,
             Procedure::StorageVolCreateXml => 93,
