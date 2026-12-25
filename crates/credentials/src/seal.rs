@@ -8,7 +8,8 @@ use crate::Key;
 /// Sealing, opening and restarting, behind one seam. [`crate::SystemdCreds`]
 /// is the real one; [`crate::FakeSeal`] keeps the value behind a marker.
 pub trait Seal: Send + Sync {
-    /// Seal `value` under `name` into `out`, replacing it atomically.
+    /// Seal `value` under `name` into `out`, replacing it atomically. A
+    /// value sealed here survives a power cut the moment this returns.
     ///
     /// # Errors
     /// When the value could not be sealed or put in place.

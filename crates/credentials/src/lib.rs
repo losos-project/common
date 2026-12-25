@@ -21,6 +21,7 @@
 //! through [`Entropy`], so the bookkeeping is tested without a TPM.
 
 mod adopt;
+mod durable;
 mod error;
 mod fake;
 mod format;
