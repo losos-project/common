@@ -40,6 +40,8 @@ pub enum ErrorCode {
     OperationInvalid,
     /// `VIR_ERR_AGENT_UNRESPONSIVE`: the guest agent did not answer.
     AgentUnresponsive,
+    /// `VIR_ERR_DEVICE_MISSING`: the machine has no such device.
+    DeviceMissing,
 }
 
 impl ErrorCode {
@@ -52,6 +54,7 @@ impl ErrorCode {
             ErrorCode::NoStorageVol => 50,
             ErrorCode::OperationInvalid => 55,
             ErrorCode::AgentUnresponsive => 86,
+            ErrorCode::DeviceMissing => 99,
         }
     }
 }

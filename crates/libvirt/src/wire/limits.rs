@@ -10,6 +10,10 @@ pub enum Limit {
     Message,
     /// `REMOTE_DOMAIN_LIST_MAX`.
     Domains,
+    /// `REMOTE_DOMAIN_INTERFACE_MAX`.
+    Interfaces,
+    /// `REMOTE_DOMAIN_IP_ADDR_MAX`.
+    InterfaceAddresses,
     /// `REMOTE_AUTH_TYPE_LIST_MAX`.
     AuthTypes,
 }
@@ -22,6 +26,7 @@ impl Limit {
             Limit::Header => 24,
             Limit::Message => 33_554_432,
             Limit::Domains => 16384,
+            Limit::Interfaces | Limit::InterfaceAddresses => 2048,
             Limit::AuthTypes => 20,
         }
     }
