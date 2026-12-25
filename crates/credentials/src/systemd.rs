@@ -1,10 +1,10 @@
 //! The real seal: `systemd-creds` and `systemctl`.
 
 use std::io::{self, Write};
-use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
+use crate::durable::Draft;
 use crate::{Key, Seal};
 
 /// `systemd-creds` with the value on stdin, never in an argument vector,
@@ -63,8 +63,7 @@ impl Seal for SystemdCreds {
         }
         // systemd-creds writes its output 0644; a sealed secret is root's
         // alone, as the boot unit leaves its own.
-        std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o600))?;
-        std::fs::rename(&tmp, out)
+        Draft(&tmp).keep(out)
     }
 
     fn open(&self, name: &str, path: &Path) -> io::Result<Vec<u8>> {
