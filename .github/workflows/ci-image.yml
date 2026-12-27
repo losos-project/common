@@ -1,15 +1,22 @@
-# Builds the CI container image. Pull requests build and smoke test only;
-# pushes to main, the weekly run and manual dispatches publish it to GHCR.
+# Builds the scratch CI image from this flake. Pull requests build and
+# smoke test only; pushes to main, the weekly run and manual dispatches
+# publish it to GHCR for both architectures.
 name: ci-image
 on:
   pull_request:
     paths:
       - ci/**
+      - nix/ci-image.nix
+      - flake.nix
+      - flake.lock
       - .github/workflows/ci-image.yml
   push:
     branches: [main]
     paths:
       - ci/**
+      - nix/ci-image.nix
+      - flake.nix
+      - flake.lock
       - .github/workflows/ci-image.yml
   schedule:
     - cron: "17 3 * * 1"
@@ -20,72 +27,112 @@ concurrency:
   group: ci-image-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
-  image:
-    runs-on: ubuntu-latest
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: x86_64-linux
+            runner: ubuntu-latest
+            arch: amd64
+          - system: aarch64-linux
+            runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
       packages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
+      - name: Build image
+        run: nix build .#packages.${{ matrix.system }}.ci-image --print-build-logs
+      - name: Load image
+        run: docker load < result
+      - name: Smoke test
+        run: |
+          set -euo pipefail
+          docker run --rm ghcr.io/losos-project/common:ci bash -euo pipefail -c '
+            set -euo pipefail
+            test "$(cat /etc/losos-ci-image)" = losos-project/common
+            test ! -e /etc/debian_version
+            test ! -e /etc/ubuntu_release
+            test -x /bin/sh
+            test -x /bin/bash
+            test -x /usr/bin/env
+            sh_path=$(readlink -f /bin/sh)
+            echo "sh: $sh_path"
+            case "$sh_path" in
+              /nix/store/*) ;;
+              *) exit 1 ;;
+            esac
+            fdroid_out=$(fdroid --version 2>&1)
+            printf "%s\n" "$fdroid_out"
+            ver=$(printf "%s\n" "$fdroid_out" | grep -oE "[0-9]+(\.[0-9]+)+" | sed -n 1p)
+            echo "fdroidserver $ver"
+            printf "%s\n%s\n" 2.4.2 "$ver" | sort -V -C
+            flatpak --version
+            flatpak-builder --version
+            ostree --version | sed -n 1p
+            appstreamcli --version
+            gpg --version | sed -n 1p
+            apksigner --version
+            keytool -help 2>&1 | sed -n 1p
+            bun --version
+            gh --version | sed -n 1p
+            jq --version
+            git --version
+            curl --version | sed -n 1p
+            unsquashfs -version 2>&1 | sed -n 1p || true
+            python3 --version
+            bash --version | sed -n 1p
+            curl -fsSIL https://github.com >/dev/null
+          '
+      - name: Log in to GHCR
         if: github.event_name != 'pull_request'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
-        id: meta
-        with:
-          images: ghcr.io/losos-project/common/ci
-          tags: |
-            type=raw,value=latest,enable={{is_default_branch}}
-            type=sha,prefix=sha-
-      - name: Build smoke image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
-        with:
-          context: ci
-          file: ci/Dockerfile
-          platforms: linux/amd64
-          load: true
-          tags: losos-ci:test
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-      - name: Smoke test
+      - name: Push architecture image
+        id: push
+        if: github.event_name != 'pull_request'
         run: |
           set -euo pipefail
-          docker run --rm losos-ci:test bash -c '
-            set -euo pipefail
-            grep -q "^ID=debian" /etc/os-release
-            cat /etc/os-release
-            ver=$( (fdroidserver --version 2>/dev/null || fdroid --version) | grep -oE "[0-9]+(\.[0-9]+)+" | head -1 )
-            echo "fdroidserver $ver"
-            printf "%s\n%s\n" 2.4.2 "$ver" | sort -V -C
-            flatpak --version
-            ostree --version
-            appstreamcli --version
-            gpg --version | head -1
-            command -v gpg-preset-passphrase || ls /usr/lib/gnupg/gpg-preset-passphrase
-            apksigner --version
-            keytool 2>&1 | head -1
-            bun --version
-            bunx --version
-            gh --version | head -1
-            jq --version
-            git --version
-            unsquashfs -version 2>&1 | head -1 || true
-            python3 --version
-          '
-      - name: Build and push
-        if: github.event_name != 'pull_request'
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+          target="ghcr.io/losos-project/common:sha-${{ github.sha }}-${{ matrix.arch }}"
+          docker tag ghcr.io/losos-project/common:ci "$target"
+          docker push "$target"
+          ref=$(docker inspect --format='{{index .RepoDigests 0}}' "$target")
+          digest=${ref#*@}
+          echo "Pushed $target@$digest"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "$target@$digest" >> "$GITHUB_STEP_SUMMARY"
+  merge:
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
-          context: ci
-          file: ci/Dockerfile
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Create sha manifest
+        run: |
+          set -euo pipefail
+          docker buildx imagetools create \
+            -t "ghcr.io/losos-project/common:sha-${{ github.sha }}" \
+            "ghcr.io/losos-project/common:sha-${{ github.sha }}-amd64" \
+            "ghcr.io/losos-project/common:sha-${{ github.sha }}-arm64"
+      - name: Move latest
+        if: github.ref == 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          docker buildx imagetools create \
+            -t ghcr.io/losos-project/common:latest \
+            "ghcr.io/losos-project/common:sha-${{ github.sha }}-amd64" \
+            "ghcr.io/losos-project/common:sha-${{ github.sha }}-arm64"
