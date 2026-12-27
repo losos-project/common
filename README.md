@@ -51,6 +51,7 @@ models. Where the systems differ, it takes an option instead of guessing.
 | [`tools/check-rules`](tools/check-rules): Bun checks the TypeScript code rules clippy cannot: doc comments of at most five lines and no top-level constants, with old findings ratcheted in a config | Bun tool, flake check `code-rules` | this repo's gate |
 | [`tools/sign-iso`](tools/sign-iso): `losos-sign-iso` signs, verifies or shows the UEFI loader inside an installer ISO in place through the El Torito catalog and mtools, so the private key never enters the store | Bun-compiled tool, flake package | LosOS's signed installer ISO |
 | [`ci`](ci): a lean Nix base built from scratch out of this flake's pinned nixpkgs, where jobs add their own tools ephemerally with `nix profile add nixpkgs#<pkg>` | OCI image (`buildLayeredImageWithNixDb`), no distribution base | LosOS CI |
+| [`modules/vm-base`](modules/vm-base) (`losos.common.vmBase`): lean NixOS VM guest base with cloud-init (NoCloud/CIDATA), auto-growing root, ACPI poweroff, `nix-ld` and pinned `nixpkgs`; packaged as QCOW2 (`vm-image`) and containerDisk OCI image (`vm-container-disk`, `ghcr.io/losos-project/common:vm`). Eval checks | NixOS module + QCOW2 / OCI containerDisk | LosOS T3 Code runtime VMs |
 
 ## Using it
 
