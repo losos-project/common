@@ -20,4 +20,6 @@ jobs:
     container: ghcr.io/losos-project/common:latest
     steps:
       - uses: actions/checkout@v4
-      - run: nix flake check --print-build-logs
+      - run: |
+          grep -q '^nogroup:' /etc/group || echo 'nogroup:x:65534:' >> /etc/group
+          nix flake check --print-build-logs
