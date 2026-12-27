@@ -86,6 +86,11 @@ pkgs.dockerTools.buildLayeredImageWithNixDb {
     cp ${nixConf} etc/nix/nix.conf
     cp ${registry} etc/nix/registry.json
     cp ${gitConfig} etc/gitconfig
+    if [ -L etc/group ] || [ -f etc/group ]; then
+      cp --remove-destination "$(readlink -f etc/group)" etc/group
+      chmod 644 etc/group
+    fi
+    grep -q '^nogroup:' etc/group || echo 'nogroup:x:65534:' >> etc/group
   '';
   config = {
     Env = [
