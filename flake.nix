@@ -73,6 +73,11 @@
         losos-sign-iso = pkgs.callPackage ./tools/sign-iso { };
         losos-ringtone = import ./modules/branding/ringtone { inherit pkgs; };
         ci-image = pkgs.callPackage ./nix/ci-image.nix { };
+        vm-image = import ./nix/vm-image.nix { inherit pkgs nixpkgs self; };
+        vm-container-disk = import ./nix/vm-container-disk.nix {
+          inherit pkgs;
+          vmImage = self.packages.${pkgs.stdenv.hostPlatform.system}.vm-image;
+        };
       });
 
       formatter = forAllSystems (pkgs: pkgs.nixfmt-tree);
