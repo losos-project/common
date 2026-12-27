@@ -21,5 +21,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          grep -q '^nogroup:' /etc/group || echo 'nogroup:x:65534:' >> /etc/group
+          if ! grep -q '^nogroup:' /etc/group; then
+            cp --remove-destination "$(readlink -f /etc/group)" /etc/group
+            chmod 644 /etc/group
+            echo 'nogroup:x:65534:' >> /etc/group
+          fi
           nix flake check --print-build-logs
