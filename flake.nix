@@ -99,7 +99,7 @@
           code-rules = import ./tools/check-rules { inherit pkgs self; };
           format = pkgs.runCommand "format" { nativeBuildInputs = [ pkgs.nixfmt-tree ]; } ''
             cp -r ${self} tree && chmod -R u+w tree && cd tree
-            treefmt --ci
+            treefmt --tree-root=. --ci
             touch $out
           '';
         }
