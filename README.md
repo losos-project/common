@@ -50,6 +50,7 @@ models. Where the systems differ, it takes an option instead of guessing.
 | [`modules/log-caps`](modules/log-caps) (`losos.common.logCaps`): the journal by size and age, the kubelet's pod logs in k3s and rke2, a size bound on nginx's weekly rule, logrotate for the system's own files, and an age for Nix's build logs. Eval checks | NixOS module | LosOS (box and edge), Desktop |
 | [`tools/check-rules`](tools/check-rules): Bun checks the TypeScript code rules clippy cannot: doc comments of at most five lines and no top-level constants, with old findings ratcheted in a config | Bun tool, flake check `code-rules` | this repo's gate |
 | [`tools/sign-iso`](tools/sign-iso): `losos-sign-iso` signs, verifies or shows the UEFI loader inside an installer ISO in place through the El Torito catalog and mtools, so the private key never enters the store | Bun-compiled tool, flake package | LosOS's signed installer ISO |
+| [`ci`](ci): the CI image, built from scratch out of this flake's pinned nixpkgs with fdroidserver 2.4.5, flatpak, ostree, appstream, bun 1.4.5, gh and jq | OCI image (`buildLayeredImage`), no distribution base | LosOS CI |
 
 ## Using it
 
