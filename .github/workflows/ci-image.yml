@@ -45,6 +45,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
+      - uses: DeterminateSystems/magic-nix-cache-action@84c0677f58dcedf3b91f8223ce36a9ea5b3c84b7 # v15
       - name: Build image
         run: nix build .#packages.${{ matrix.system }}.ci-image --print-build-logs
       - name: Load image
@@ -66,27 +67,33 @@ jobs:
               /nix/store/*) ;;
               *) exit 1 ;;
             esac
-            fdroid_out=$(fdroid --version 2>&1)
-            printf "%s\n" "$fdroid_out"
-            ver=$(printf "%s\n" "$fdroid_out" | grep -oE "[0-9]+(\.[0-9]+)+" | sed -n 1p)
-            echo "fdroidserver $ver"
-            printf "%s\n%s\n" 2.4.2 "$ver" | sort -V -C
-            flatpak --version
-            flatpak-builder --version
-            ostree --version | sed -n 1p
-            appstreamcli --version
-            gpg --version | sed -n 1p
-            apksigner --version
-            keytool -help 2>&1 | sed -n 1p
-            bun --version
-            gh --version | sed -n 1p
+            nix --version
+            cat /etc/nix/nix.conf
+            test -f /etc/nix/registry.json
+            if command -v jq >/dev/null 2>&1; then
+              echo "jq was already present" >&2
+              exit 1
+            fi
+            nix profile add nixpkgs#jq
+            command -v jq
             jq --version
+            nix profile list
             git --version
             curl --version | sed -n 1p
-            unsquashfs -version 2>&1 | sed -n 1p || true
-            python3 --version
             bash --version | sed -n 1p
             curl -fsSIL https://github.com >/dev/null
+            case "$(uname -m)" in
+              aarch64) linker=/lib/ld-linux-aarch64.so.1 ;;
+              *) linker=/lib64/ld-linux-x86-64.so.2 ;;
+            esac
+            test -e "$linker"
+            echo "linker: $linker"
+            git config --system --get-all safe.directory | grep -Fxq "*"
+            test "$CI" = true
+            mkdir -p /tmp/other-owned
+            chown 65534:65534 /tmp/other-owned
+            git init -q /tmp/other-owned
+            git -C /tmp/other-owned status --short
           '
       - name: Log in to GHCR
         if: github.event_name != 'pull_request'
@@ -107,7 +114,23 @@ jobs:
           digest=${ref#*@}
           echo "Pushed $target@$digest"
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "tag=$target" >> "$GITHUB_OUTPUT"
           echo "$target@$digest" >> "$GITHUB_STEP_SUMMARY"
+      - name: Step summary
+        run: |
+          set -euo pipefail
+          image_size=$(docker image inspect --format '{{.Size}}' ghcr.io/losos-project/common:ci)
+          tarball_size=$(stat -c %s result)
+          {
+            echo "### CI image ${{ matrix.system }}"
+            echo ""
+            echo "- Platform: ${{ matrix.system }}"
+            echo "- Image size: $image_size bytes"
+            echo "- Tarball size: $tarball_size bytes"
+            if [ "${{ github.event_name }}" != "pull_request" ]; then
+              echo "- Pushed tag: ${{ steps.push.outputs.tag }}"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
   merge:
     needs: build
     if: github.event_name != 'pull_request'
@@ -115,6 +138,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
     steps:
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
@@ -122,17 +147,41 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Create sha manifest
+        id: manifest
         run: |
           set -euo pipefail
           docker buildx imagetools create \
             -t "ghcr.io/losos-project/common:sha-${{ github.sha }}" \
             "ghcr.io/losos-project/common:sha-${{ github.sha }}-amd64" \
             "ghcr.io/losos-project/common:sha-${{ github.sha }}-arm64"
+          digest=$(docker buildx imagetools inspect \
+            --format '{{.Manifest.Digest}}' \
+            "ghcr.io/losos-project/common:sha-${{ github.sha }}")
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "manifest digest: $digest"
       - name: Move latest
         if: github.ref == 'refs/heads/main'
         run: |
           set -euo pipefail
           docker buildx imagetools create \
-            -t ghcr.io/losos-project/common:latest \
+            -t "ghcr.io/losos-project/common:latest" \
             "ghcr.io/losos-project/common:sha-${{ github.sha }}-amd64" \
             "ghcr.io/losos-project/common:sha-${{ github.sha }}-arm64"
+      - name: Step summary
+        run: |
+          set -euo pipefail
+          {
+            echo "### Multi-arch manifest"
+            echo ""
+            echo "- Tags: ghcr.io/losos-project/common:sha-${{ github.sha }}"
+            if [ "${{ github.ref }}" = "refs/heads/main" ]; then
+              echo "- Tags: ghcr.io/losos-project/common:latest"
+            fi
+            echo "- Digest: ${{ steps.manifest.outputs.digest }}"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Attest provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ghcr.io/losos-project/common
+          subject-digest: ${{ steps.manifest.outputs.digest }}
+          push-to-registry: true
