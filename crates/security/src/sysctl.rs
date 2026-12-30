@@ -11,9 +11,16 @@ impl<'a> Sysctl<'a> {
     }
 
     /// A knob, written with dots, that must be at or above `minimum`.
+    ///
+    /// One that is there but not readable is unknown, not absent: the
+    /// caller lacks a capability, and [`Root::with_copies`] is its way out.
     pub(crate) fn at_least(&self, knob: &str, minimum: i64) -> Observation {
         let path = format!("/proc/sys/{}", knob.replace('.', "/"));
-        let Some(raw) = self.root.read(&path) else {
+        let raw = self.root.read(&path).or_else(|| self.root.copy(knob));
+        let Some(raw) = raw else {
+            if self.root.exists(&path) {
+                return Observation::new(Finding::Unknown, format!("{path}: cannot be read"));
+            }
             return Observation::new(Finding::Absent, format!("{path}: absent"));
         };
         let finding = match raw.parse::<i64>() {
