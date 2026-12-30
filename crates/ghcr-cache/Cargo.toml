@@ -19,12 +19,17 @@ path = "src/lib.rs"
 name = "losos-ghcr-cache"
 path = "src/main.rs"
 
+# Run once for each release, where the release is published.
+[[bin]]
+name = "losos-ghcr-cache-list"
+path = "src/bin/list.rs"
+
 [dependencies]
 ghcr-cache-core = { path = "../ghcr-cache-core" }
 actix-web = { version = "4", default-features = false, features = ["macros"] }
 reqwest = { version = "0.13", default-features = false, features = ["http2", "rustls", "stream"] }
 tokio = { version = "1", features = ["io-util", "net", "sync", "time"] }
-# The copy of the totals in Postgres, over the TLS and the certificates reqwest
+# The copy of the totals and the list of the releases in Postgres, over the TLS and the certificates reqwest
 # already brings.
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
 rustls-platform-verifier = "0.7"

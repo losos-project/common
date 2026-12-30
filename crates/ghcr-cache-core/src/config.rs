@@ -9,7 +9,7 @@ use core::{
 use crate::{
     keep_alive::KeepAlive,
     registry::Repository,
-    store::{CopyAddress, StoreAddress},
+    store::{PostgresAddress, StoreAddress},
     values::Values,
 };
 
@@ -45,7 +45,8 @@ pub struct Config {
     upstream_url: String,
     keep_alive: KeepAlive,
     store: Option<StoreAddress>,
-    copy: Option<CopyAddress>,
+    copy: Option<PostgresAddress>,
+    list: Option<PostgresAddress>,
 }
 
 impl Config {
@@ -86,7 +87,8 @@ impl Config {
                 &values.text("LOSOS_GHCR_CACHE_KEEPALIVE_HOURS", "0-24"),
             ),
             store: StoreAddress::parse(&values.text("LOSOS_GHCR_CACHE_STORE_URL", "")),
-            copy: CopyAddress::new(values.text("LOSOS_GHCR_CACHE_POSTGRES_URL", "")),
+            copy: PostgresAddress::new(values.text("LOSOS_GHCR_CACHE_POSTGRES_URL", "")),
+            list: PostgresAddress::new(values.text("LOSOS_GHCR_CACHE_LIST_URL", "")),
         })
     }
 
@@ -150,8 +152,14 @@ impl Config {
 
     /// The Postgres that has a copy of the totals, if any.
     #[must_use]
-    pub fn copy(&self) -> Option<&CopyAddress> {
+    pub fn copy(&self) -> Option<&PostgresAddress> {
         self.copy.as_ref()
+    }
+
+    /// The Postgres that lists what the releases install, if any.
+    #[must_use]
+    pub fn list(&self) -> Option<&PostgresAddress> {
+        self.list.as_ref()
     }
 
     /// Seconds one registry request may wait to connect or for bytes.

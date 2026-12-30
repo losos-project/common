@@ -21,9 +21,7 @@ pub struct Layer {
 
 impl Layer {
     fn has_real_digest(&self) -> bool {
-        self.digest.strip_prefix("sha256:").is_some_and(|hex| {
-            hex.len() == 64 && hex.bytes().all(|digit| digit.is_ascii_hexdigit())
-        })
+        Manifest::is_digest(&self.digest)
     }
 
     #[must_use]
@@ -54,6 +52,14 @@ impl Manifest {
     #[must_use]
     pub fn parse(body: &[u8]) -> Option<Manifest> {
         serde_json::from_slice(body).ok()
+    }
+
+    /// Whether `text` is an address the registry gives its files.
+    #[must_use]
+    pub fn is_digest(text: &str) -> bool {
+        text.strip_prefix("sha256:").is_some_and(|hex| {
+            hex.len() == 64 && hex.bytes().all(|digit| digit.is_ascii_hexdigit())
+        })
     }
 
     /// The layer published under this file name.
