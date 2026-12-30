@@ -11,7 +11,7 @@ use core::{
     str::FromStr,
 };
 
-use crate::registry::Repository;
+use crate::{keep_alive::KeepAlive, registry::Repository};
 
 /// `LOSOS_GHCR_CACHE` is not set: there is no repository to serve.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -43,6 +43,7 @@ pub struct Config {
     want_mass_query: String,
     page_dir: String,
     upstream_url: String,
+    keep_alive: KeepAlive,
 }
 
 impl Config {
@@ -86,6 +87,10 @@ impl Config {
                 &values,
                 "LOSOS_GHCR_CACHE_UPSTREAM_URL",
                 "https://cache.nixos.org",
+            ),
+            keep_alive: KeepAlive::new(
+                &Self::text_from(&values, "LOSOS_GHCR_CACHE_KEEPALIVE_URL", ""),
+                &Self::text_from(&values, "LOSOS_GHCR_CACHE_KEEPALIVE_HOURS", "0-24"),
             ),
         })
     }
@@ -154,6 +159,11 @@ impl Config {
     #[must_use]
     pub fn upstream_narinfo(&self, hash: &str) -> String {
         format!("{}/{hash}.narinfo", self.upstream_url.trim_end_matches('/'))
+    }
+
+    #[must_use]
+    pub fn keep_alive(&self) -> &KeepAlive {
+        &self.keep_alive
     }
 
     /// Seconds one registry request may wait to connect or for bytes.
