@@ -1,5 +1,5 @@
 //! One member of the workspace: its folder, manifest, crate roots, and why it
-//! needs std.
+//! needs std or unsafe code.
 
 use std::path::{Path, PathBuf};
 
@@ -30,7 +30,7 @@ pub(crate) struct Metadata {
     losos: Option<StdNeeds>,
 }
 
-/// `[package.metadata.losos]`: why a crate has std.
+/// `[package.metadata.losos]`: why a crate has std, or unsafe code.
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub(crate) struct StdNeeds {
@@ -38,6 +38,10 @@ pub(crate) struct StdNeeds {
     std: Option<String>,
     /// The dependency that links std under a crate that is `no_std`.
     std_dependency: Option<String>,
+    /// The C library or system interface this crate calls, and does nothing
+    /// else.
+    #[serde(rename = "unsafe")]
+    calls: Option<String>,
 }
 
 /// One target of a member: a library, a binary, a test, a build script.
@@ -89,6 +93,10 @@ impl Member {
 
     pub(crate) fn std_link(&self) -> Option<&str> {
         self.needs()?.std_dependency.as_deref().map(str::trim)
+    }
+
+    pub(crate) fn calls(&self) -> Option<&str> {
+        self.needs()?.calls.as_deref().map(str::trim)
     }
 
     /// Whether `name` is a dependency the crate ships with.
