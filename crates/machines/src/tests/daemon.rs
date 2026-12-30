@@ -10,7 +10,7 @@ use std::{
 
 use losos_libvirt::{Connection, Decoder, Domain, Encoder, Header, Kind, Procedure, Status, Uri};
 
-use crate::{Machines, Record};
+use crate::{Kept, Machines, Record};
 
 /// Where `test` keeps its files.
 pub(super) fn place(test: &str) -> PathBuf {
@@ -37,7 +37,11 @@ pub(super) fn machines(test: &str, domains: Vec<Has>) -> Machines {
     let listener = UnixListener::bind(&socket).unwrap();
     thread::spawn(move || serve(&listener.accept().unwrap().0, &domains));
     let libvirt = Connection::open_at(&socket, Uri::System, true).unwrap();
-    Machines::with(libvirt, Record::under(&folder))
+    Machines::with(
+        Some(libvirt),
+        Record::under(&folder),
+        Kept::under(&folder.join("kept")),
+    )
 }
 
 fn serve(mut socket: &UnixStream, domains: &[Has]) {

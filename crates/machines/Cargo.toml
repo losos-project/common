@@ -15,5 +15,10 @@ losos-libvirt = { path = "../libvirt", version = "0.1.0" }
 # A machine's definition is libvirt's domain XML, read by namespace.
 roxmltree = "0.21.1"
 
+# LosOS Desktop's keeper of machines is on the system bus.
+zbus = { version = "5.19.0", default-features = false, features = ["blocking-api", "async-io"] }
+# What zbus takes a call's arguments as.
+serde = "1"
+
 [lints]
 workspace = true

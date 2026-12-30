@@ -4,7 +4,7 @@ use super::{
     daemon::{folder, machines, place},
     definition,
 };
-use crate::{Error, Record};
+use crate::{Error, Kept, Machines, Record};
 
 #[test]
 fn the_machine_at_an_address() {
@@ -53,4 +53,37 @@ fn a_computer_without_records_has_none() {
     let folder = folder("none");
     let record = Record::under(&folder.join("missing"));
     assert_eq!(record.definitions().unwrap(), Vec::<String>::new());
+}
+
+#[test]
+fn what_the_keeper_took_over_is_there_once() {
+    let libvirts = definition("work", 5, "<pm:label>red</pm:label>");
+    let machines = machines("kept", vec![("work", false, Some(libvirts))]);
+    let kept = place("kept").join("kept");
+    for name in ["work", "a name"] {
+        fs::create_dir_all(kept.join(name)).unwrap();
+        fs::write(kept.join(name).join("machine.xml"), definition(name, 5, "")).unwrap();
+    }
+    // One that is being made has no definition yet.
+    fs::create_dir_all(kept.join("half")).unwrap();
+    let all = machines.all().unwrap();
+    let names: Vec<_> = all.iter().map(|one| (&*one.name, one.running)).collect();
+    assert_eq!(names, [("a name", false), ("work", false)]);
+    assert_eq!(all[1].label, None);
+    assert_eq!(machines.at(5).unwrap(), None);
+    fs::write(place("kept").join("work.xml"), definition("work", 5, "")).unwrap();
+    assert_eq!(machines.all().unwrap().len(), 2);
+    assert!(machines.named("work").unwrap().unwrap().running);
+}
+
+#[test]
+fn a_computer_without_libvirt_has_the_rest() {
+    let folder = folder("without");
+    let kept = Kept::under(&folder);
+    let machines = Machines::with(None, Record::under(&folder), kept.clone());
+    assert_eq!(machines.all().unwrap(), []);
+    assert!(matches!(machines.start("work"), Err(Error::NoMachine(_))));
+    for name in ["", "..", "a/b"] {
+        assert!(!kept.has(name) && kept.definition(name).unwrap().is_none());
+    }
 }
