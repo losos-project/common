@@ -59,15 +59,19 @@ jobs:
           for layer in "$work"/*/layer.tar "$work"/*.tar; do
             [ -f "$layer" ] || continue
             entries=$(tar -tf "$layer")
-            if printf '%s\n' "$entries" | grep -Eq '^(\./)?disk/losos-vm\.qcow2$'; then
-              tar -xf "$layer" -C "$work" --wildcards '*disk/losos-vm.qcow2'
-              found=$(find "$work" -path '*/disk/losos-vm.qcow2' | head -n 1)
+            # Not through a pipe: grep stops at the first match, and pipefail
+            # would report the cut-off list as "not found".
+            entry=$(grep -Em 1 '^(\./)?disk/losos-vm\.qcow2$' <<<"$entries" || true)
+            if [ -n "$entry" ]; then
+              tar -xf "$layer" -C "$work" "$entry"
+              found="$work/$entry"
               break
             fi
           done
           test -s "$found"
-          nix run nixpkgs#qemu-utils -- info --output=json "$found" | tee "$work/info.json"
-          nix run nixpkgs#jq -- -e '.format == "qcow2" and ."backing-filename" == null' "$work/info.json"
+          tools=(nix shell --inputs-from . nixpkgs#qemu-utils nixpkgs#jq --command)
+          "${tools[@]}" qemu-img info --output=json "$found" | tee "$work/info.json"
+          "${tools[@]}" jq -e '.format == "qcow2" and ."backing-filename" == null' "$work/info.json"
       - name: Load image
         if: github.event_name != 'pull_request'
         run: docker load < result
