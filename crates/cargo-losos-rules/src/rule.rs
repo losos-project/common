@@ -87,7 +87,10 @@ impl Rule {
             Rule::LongDocComment => "a doc comment is at most five lines",
             Rule::ShortName => "no one-letter names for functions, types, fields, parameters",
             Rule::AllowAttribute => "no allow or expect attribute; fix the warning",
-            Rule::UnsafeCode => "no unsafe code",
+            Rule::UnsafeCode => {
+                "no unsafe code, except in a small crate that only calls a C library or \
+                 system interface and names it in its Cargo.toml"
+            }
             Rule::LocalLints => {
                 "the crate takes `[lints] workspace = true` and no lint table of its own, \
                  and Clippy's lints are in no manifest"
