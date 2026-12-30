@@ -28,7 +28,8 @@ pub enum Counter {
 impl Counter {
     /// The counters in the order of their slots, with their JSON names.
     /// The lookup names are the ones `/stats.json` has always used.
-    fn all() -> [(Counter, &'static str); 12] {
+    #[must_use]
+    pub fn all() -> [(Counter, &'static str); 12] {
         [
             (Counter::CacheInfo, "cache_info"),
             (Counter::NarInfoHit, "narinfo_hit"),
@@ -110,6 +111,13 @@ impl Counters {
         let lost = (before + sent).saturating_sub(total);
         self.slots[place].fetch_add(lost, Ordering::Relaxed);
         self.slots[place].fetch_sub(sent, Ordering::Relaxed);
+    }
+
+    /// Counts up to `total` where a copy of the totals has more than this:
+    /// the store lost what it had. The store is told next time.
+    pub fn catch_up(&self, counter: Counter, total: u64) {
+        let missing = total.saturating_sub(self.get(counter));
+        self.slots[counter as usize].fetch_add(missing, Ordering::Relaxed);
     }
 
     /// When the totals began, in seconds since 1970.
