@@ -611,6 +611,240 @@ index 3110ef11..12b49f3c 100644
      "ScreenCaptureKit",
      "SuperSpeed",
      "VideoToolbox",
+diff --git a/docs/android-app-trial.md b/docs/android-app-trial.md
+new file mode 100644
+index 00000000..1ade82dc
+--- /dev/null
++++ b/docs/android-app-trial.md
+@@ -0,0 +1,55 @@
++# Testing Android apps
++
++`.github/workflows/android-app-trial.yml` installs Android apps in the virtual
++Pixel and opens them, as LosOS does, to say in [the Store](store.md) which
++work.
++
++## What it does
++
++1. `tools/android-app-trial/build` builds two programs on the runner:
++   `losos-catalogues`, which the Store installs apps with, and
++   `android-app-trial`.
++2. `android-app-trial plan` picks the most downloaded apps, half from F-Droid
++   and half from IzzyOnDroid, by the numbers both publish. It divides them
++   among up to five jobs at a time.
++3. Each job sets up a Pixel with the image's own
++   [`android-app-support`](android-apps.md) and opens its apps one after the
++   other, each in its own window. It keeps a picture of each.
++4. The last job puts the results together: `report.md` for people, and
++   `apps.json` for the Store.
++
++An app works if it shows a window with something in it for five seconds, within
++a minute of being opened. Something means that at least one pixel in a thousand
++differs from the most common colour. Otherwise it has problems:
++
++| Reason | What happened |
++| --- | --- |
++| doesn't install | Android refused the file |
++| shows no window | no window came within the minute |
++| shows an empty window | the window stayed one colour |
++| closes by itself | the app ended |
++
++An app that has nothing to open, such as an add-on, counts as not tested. So
++does one whose download failed, and one under which the emulator itself
++crashed twice. A result is for the version that was opened, and a newer
++version is "Not tested yet" again.
++
++"Works" says only that much. Nobody signs in to an app or uses it. An app that
++hides its window from screen recordings, as banks' often do, shows an empty
++window here and on LosOS alike, since the window is a recording of the Pixel's
++display.
++
++Google Play and AppGallery are not asked for apps in bulk. Only the apps named
++in the workflow come from them.
++
++## Running it
++
++It runs every week with 100 apps, on a pull request that changes it with four,
++and by hand with as many as you ask for:
++
++```bash
++gh workflow run android-app-trial.yml -f count=100
++```
++
++The apps are other people's programs. They run inside the Pixel, and the jobs
++that run them have no secret.
+diff --git a/docs/android-apps.md b/docs/android-apps.md
+index 927a5bfa..713a264c 100644
+--- a/docs/android-apps.md
++++ b/docs/android-apps.md
+@@ -80,7 +80,11 @@ From that list:
+   An app installed from Google Play reaches the app grid that way.
+ 
+ Opening an `.apk` in Files installs it with `android-app-support install`.
+-Its app then joins the grid.
++Its app then joins the grid. [The Store](store.md#apps-for-other-systems)
++installs apps the same way, from F-Droid, IzzyOnDroid, AppGallery and Google
++Play, with `--together` for an app that comes in several files. It gets the
++Pixel's description from `android-app-support device`, and opens a page of
++Google Play's with `android-app-support open-url`.
+ 
+ ## Each app's window
+ 
+diff --git a/docs/macos-apps.md b/docs/macos-apps.md
+index 21e6cf68..ee7b2164 100644
+--- a/docs/macos-apps.md
++++ b/docs/macos-apps.md
+@@ -81,7 +81,11 @@ Once the server answers on port 7180, the setup says macOS is ready, and
+ server, and runs `app-windows show`. Each macOS app's entry runs
+ `macos-app-support open ID`, which does the same and then starts the app.
+ A `.dmg` or `.pkg` downloaded here or opened in Files opens in macOS
+-([Mac packages](app-windows.md#mac-packages)).
++([Mac packages](app-windows.md#mac-packages)). [The
++Store](store.md#apps-for-other-systems) downloads Homebrew's casks and opens
++them the same way. For an app of the Mac App Store's, it opens the app's page in
++macOS's own App Store. Apple may refuse to sign you in there, because the guest
++is not a Mac, and LosOS does not give it a false serial number.
+ 
+ ## A new server
+ 
+diff --git a/docs/privileges.md b/docs/privileges.md
+index e9fc2caf..1b3ab36a 100644
+--- a/docs/privileges.md
++++ b/docs/privileges.md
+@@ -48,8 +48,9 @@ asks every time.
+ Whoever is signed in at the screen can, without being asked, restart or shut
+ down the computer, restart into the firmware's settings, use security keys and
+ smart cards, pause background work with their own
+-[focus mode](focus-mode.md), turn [schizo mode](schizo-mode.md) on or off, and
+-change [encrypted DNS](adblock.md). Members of `networkmanager`, which Setup
++[focus mode](focus-mode.md), turn [schizo mode](schizo-mode.md) or [Tor for the
++Store](store.md#through-tor) on or off, and change
++[encrypted DNS](adblock.md). Members of `networkmanager`, which Setup
+ and Settings put new accounts in, can change networks, but not the computer's
+ name or NetworkManager's own settings. Everyone can change their own account's
+ name, password and security keys.
+diff --git a/docs/store.md b/docs/store.md
+index 411e1786..0591d05c 100644
+--- a/docs/store.md
++++ b/docs/store.md
+@@ -82,3 +82,85 @@ and at most a quarter of an hour, until it gets through. It fetches nothing
+ while you have that remote disabled. When nothing changed, a fetch is about 40 kB.
+ Like the ad blocker's lists, it goes over whatever network there is, a metered
+ one too, and through Tor in [schizo mode](schizo-mode.md).
++
++## Apps for other systems
++
++The Store's sidebar has a page for each system LosOS runs in a guest, with
++its apps from these places:
++
++| System | Listed here | Searched when you ask |
++| --- | --- | --- |
++| [Android](android-apps.md) | F-Droid, IzzyOnDroid | AppGallery, Google Play |
++| [Windows](windows-apps.md) | winget's packages | |
++| [macOS](macos-apps.md) | Homebrew's casks | Mac App Store |
++| iPhone, iPad, Apple Watch, Apple TV | | that device's App Store |
++
++`losos-catalogues` (`src/losos-catalogues`) does all of it. A timer fetches the
++four lists two minutes apart from Flathub's, once a day, into
++`/var/lib/losos-catalogues`, in the same AppStream form Flathub uses. The Store
++reads them there, so browsing and searching them tells nobody anything.
++
++The other stores have no list to fetch, only a search. **Also search** has a
++button for each, and all are off until you press them: a store that is on
++learns what you type. On the page of a system without a list, its App Store is
++searched without pressing anything.
++
++An app that several stores have is shown once, and its page has a button for
++each store. **Install** downloads the file from the store you picked, checks it
++and hands it to the guest:
++
++- F-Droid's and IzzyOnDroid's lists are signed, and their signing keys are in
++  this repository. The list has each file's SHA-256.
++- winget's list and Homebrew's have a SHA-256 for each installer. Homebrew's
++  has none for some apps, and their page says so under Details.
++- Google Play and AppGallery give a SHA-256 with each download. If another
++  store here has the same Android app, its signing key has to match as well.
++
++If the guest is not set up yet, the Store offers to set it up. A store's own
++app in the guest does the rest where the Store can't: a paid app of Google
++Play's, or any app of the Mac App Store's, opens there, and you sign in and pay
++there. LosOS never sees that password.
++
++### Google Play
++
++The Store asks Google Play as a phone does that nobody has signed in to, with
++the virtual Pixel's own description. The code is ported from
++[gplayapi](https://gitlab.com/AuroraOSS/gplayapi), which Aurora Store is built
++on, and keeps its licence, GPL-3.0-or-later. It uses no shared account and none
++of Aurora's servers. Google gives free apps to such a phone. Google's terms
++do not allow programs other than its own to do this, so Google may stop it at any
++time. Apps that ask Google whether the phone is genuine (Play Integrity) can
++still refuse to run.
++
++### AppGallery
++
++Huawei's store has some apps, such as banks', without Google. It is asked for
++the country your time zone is in, and needs no account either.
++
++### iPhone, iPad, Apple Watch and Apple TV
++
++Apple encrypts the apps in these stores for the device that downloads them, and
++LosOS's guests can't decrypt them. Their pages say so under "Has problems",
++before you download or pay for anything.
++
++## Through Tor
++
++**Through Tor** next to the search is a switch for the whole computer. While it
++is on, a Tor client on this computer (`losos-store-tor.service`) carries the
++lists, the searches, the icons and the downloads of apps for other systems.
++Each server gets a circuit of its own, so an exit that sees one does not see
++the rest. `losos-catalogues` then connects no other way: when a store refuses
++Tor, or Tor is not running, the Store shows that and does not try again
++directly.
++
++Flathub's apps are not part of it, because flatpak downloads those itself, nor
++is what a guest's own store does. Turning it on or off starts
++`losos-store-tor@on.service` or `@off` through
++[`losos-system`](system-control.md), which the person at the screen may do
++without a password.
++
++## Which apps were tested
++
++An Android app's page says "Works", "Has problems" with the reason, or "Not
++tested yet". [Testing Android apps](android-app-trial.md) is how LosOS's CI
++finds out.
+diff --git a/docs/system-control.md b/docs/system-control.md
+index 8cb9c089..337ebc97 100644
+--- a/docs/system-control.md
++++ b/docs/system-control.md
+@@ -20,8 +20,8 @@ the first call. It is `losos-system.service`, from
+ [losos-project/common](https://github.com/losos-project/common)
+ (`crates/system` and `modules/system-control`, which LosOS uses too), with
+ this image's settings in `nixos/modules/system-control.nix`. The daemon asks
+-polkit whether the caller is allowed. Starting `losos-schizo@on|off` or
+-`losos-adblock-encrypted-dns@…` from the session on the seat is allowed
++polkit whether the caller is allowed. Starting `losos-schizo@on|off`,
++`losos-store-tor@on|off` or `losos-adblock-encrypted-dns@…` from the session on the seat is allowed
+ without a password. Everything else asks an administrator, a member of
+ `wheel`, to authenticate as themselves, either in derisk's dialog, as
+ [polkit and `losos-system`](sign-in.md#polkit-and-losos-system) shows, or on
+diff --git a/docs/trust.md b/docs/trust.md
+index b199bea2..601a1249 100644
+--- a/docs/trust.md
++++ b/docs/trust.md
+@@ -75,6 +75,13 @@ input is pinned.
+   tree. The image adds the remote from that copy at boot and never fetches the
+   key. Apps are Flathub's builds, sandboxed by Flatpak, and nothing in the
+   image depends on them.
++- The stores of apps for the guests ([the
++  Store](store.md#apps-for-other-systems)), for what someone installs from them:
++  F-Droid and IzzyOnDroid, whose lists are checked against the signing keys in
++  `src/losos-catalogues`; winget's list from Microsoft and Homebrew's, each
++  over HTTPS, with a SHA-256 for almost every installer; and Google Play and
++  AppGallery when someone searches them. The apps run in the guests, never on
++  the host.
+ - FlatPark, as an alternative Flatpak remote. Its repo file, with the signing
+   key every install from it is checked against, is
+   `nixos/modules/flatpark.flatpakrepo` in this tree. The image adds the remote
 diff --git a/nixos/modules/catalogues.nix b/nixos/modules/catalogues.nix
 new file mode 100644
 index 00000000..f1f2ca5a
@@ -705,10 +939,10 @@ index 1b1595be..1d4c12eb 100644
      ./games-machine.nix
 diff --git a/nixos/modules/store-tor.nix b/nixos/modules/store-tor.nix
 new file mode 100644
-index 00000000..c6a6d2e8
+index 00000000..75ab1269
 --- /dev/null
 +++ b/nixos/modules/store-tor.nix
-@@ -0,0 +1,106 @@
+@@ -0,0 +1,107 @@
 +# The Store through Tor (docs/store.md, "Through Tor"): a choice for the
 +# whole computer, off unless someone makes it. While it is on, a Tor client
 +# on this computer carries what losos-catalogues asks and downloads, and
@@ -721,7 +955,8 @@ index 00000000..c6a6d2e8
 +
 +  torrc = pkgs.writeText "store-torrc" ''
 +    # losos-catalogues connects here; nothing outside this computer can.
-+    SocksPort 127.0.0.1:9052
++    # A circuit for each server: one exit does not see them all.
++    SocksPort 127.0.0.1:9052 IsolateDestAddr
 +    ClientOnly 1
 +    DataDirectory /var/lib/losos-store-tor
 +    AvoidDiskWrites 1
@@ -992,10 +1227,10 @@ index 384cd01a..175dc8f7 100644
      + builtins.readFile ./android-app-support.sh
    )
 diff --git a/nixos/pkgs/default.nix b/nixos/pkgs/default.nix
-index ed8fa37d..489e086a 100644
+index 02a440a3..fd1eff88 100644
 --- a/nixos/pkgs/default.nix
 +++ b/nixos/pkgs/default.nix
-@@ -206,6 +206,8 @@ in
+@@ -153,6 +153,8 @@ in
    qemu = prev.qemu;
    # The system-wide ad blocker (docs/adblock.md).
    losos-adblock = callWithMold ./losos-adblock.nix { };
@@ -1060,8 +1295,32 @@ index 00000000..0f690a1f
 +    mainProgram = "losos-catalogues";
 +  };
 +}
+diff --git a/nixos/pkgs/workspace.nix b/nixos/pkgs/workspace.nix
+index 603f8aa1..938238a9 100644
+--- a/nixos/pkgs/workspace.nix
++++ b/nixos/pkgs/workspace.nix
+@@ -3,8 +3,8 @@
+ # derivation, and each program on top of it. Without this, every program
+ # compiled its own copy of tokio, rustls, zbus and the rest.
+ #
+-# Danube and proxy/ are left out (workspace-part.nix): GPUI and its crates would
+-# otherwise be fetched for every program.
++# Danube, proxy/ and tools/ are left out (workspace-part.nix): GPUI and its
++# crates would otherwise be fetched for every program, and only CI runs tools/.
+ #
+ #   losos-workspace.member { pname = "losos-netd"; ... }
+ #
+@@ -22,7 +22,7 @@ let
+   );
+ 
+   part = import ./workspace-part.nix { inherit (pkgs) lib runCommand; } (
+-    path: path != "proxy" && !lib.hasPrefix "src/danube/" path
++    path: path != "proxy" && !lib.hasPrefix "tools/" path && !lib.hasPrefix "src/danube/" path
+   );
+   inherit (part) src;
+ 
 diff --git a/nixos/tests/privileges.nix b/nixos/tests/privileges.nix
-index 76ee557f..4951545d 100644
+index f8ce2226..91e261a7 100644
 --- a/nixos/tests/privileges.nix
 +++ b/nixos/tests/privileges.nix
 @@ -50,6 +50,8 @@
@@ -2460,10 +2719,10 @@ index 00000000..d0ea3cd9
 +}
 diff --git a/src/losos-catalogues/src/homebrew.rs b/src/losos-catalogues/src/homebrew.rs
 new file mode 100644
-index 00000000..93376a79
+index 00000000..ed365d39
 --- /dev/null
 +++ b/src/losos-catalogues/src/homebrew.rs
-@@ -0,0 +1,126 @@
+@@ -0,0 +1,131 @@
 +//! Homebrew's casks: the apps for macOS, in one JSON file.
 +
 +use std::collections::BTreeMap;
@@ -2568,12 +2827,17 @@ index 00000000..93376a79
 +            .filter(|sha256| sha256 != "no_check")
 +            .unwrap_or_default();
 +        let version = variation.version.or(self.version).unwrap_or_default();
++        let mut name = self
++            .name
++            .into_iter()
++            .next()
++            .unwrap_or_else(|| self.token.clone());
++        // `dotnet-sdk@8` is called .NET SDK, and so is every other one.
++        if let Some((_, edition)) = self.token.split_once('@') {
++            name = format!("{name} ({edition})");
++        }
 +        let app = App {
-+            name: self
-+                .name
-+                .into_iter()
-+                .next()
-+                .unwrap_or_else(|| self.token.clone()),
++            name,
 +            summary: Words(&self.desc.unwrap_or_default()).line(),
 +            homepage: self.homepage.unwrap_or_default(),
 +            // What follows a comma is Homebrew's own, for the address.
@@ -3188,10 +3452,10 @@ index 00000000..19b44502
 +}
 diff --git a/src/losos-catalogues/src/play/delivery.rs b/src/losos-catalogues/src/play/delivery.rs
 new file mode 100644
-index 00000000..9a6f4f1f
+index 00000000..edb12303
 --- /dev/null
 +++ b/src/losos-catalogues/src/play/delivery.rs
-@@ -0,0 +1,96 @@
+@@ -0,0 +1,94 @@
 +// SPDX-FileCopyrightText: 2026 Aurora OSS
 +// SPDX-FileCopyrightText: 2026 Matus Mastena
 +// SPDX-License-Identifier: GPL-3.0-or-later
@@ -3244,7 +3508,6 @@ index 00000000..9a6f4f1f
 +        headers.push(("x-dfe-item-field-mask", "IgEE".to_owned()));
 +        let url = "https://play.googleapis.com/fdfe/getItems";
 +        let answer = self.client.post(url, &headers, &request, 8)?;
-+        eprintln!("getItems: {} bytes {:02x?}", answer.len(), &answer[..answer.len().min(160)]);
 +        Fields(&answer)
 +            .at(&[11, 2, 3, 2])
 +            .and_then(|version| version.number(1))
@@ -3254,7 +3517,6 @@ index 00000000..9a6f4f1f
 +    pub fn read(answer: &[u8]) -> Result<Vec<Part>, Error> {
 +        let wrong = || Error::Unexpected("Google Play", "an app without files".into());
 +        let delivery = Fields(answer).at(&[1, 21]).ok_or_else(wrong)?;
-+        eprintln!("delivery status {:?}", delivery.number(1));
 +        match delivery.number(1) {
 +            Some(1) => {}
 +            // Not in this country, or not for this phone; Google says no more.
@@ -4983,10 +5245,10 @@ index 00000000..7e63bee1
 +}
 diff --git a/src/losos-catalogues/src/tests/homebrew.rs b/src/losos-catalogues/src/tests/homebrew.rs
 new file mode 100644
-index 00000000..58a25cc0
+index 00000000..123cc163
 --- /dev/null
 +++ b/src/losos-catalogues/src/tests/homebrew.rs
-@@ -0,0 +1,27 @@
+@@ -0,0 +1,28 @@
 +use crate::homebrew::Homebrew;
 +
 +#[test]
@@ -4995,7 +5257,7 @@ index 00000000..58a25cc0
 +        {"token":"one","name":["One"],"url":"https://a/new","version":"2.0,77","sha256":"aa",
 +         "artifacts":[{"app":["One.app"]}],
 +         "variations":{"sequoia":{"url":"https://a/old","sha256":"bb"}}},
-+        {"token":"open","name":["Open"],"url":"https://a/open","version":"latest",
++        {"token":"open@6","name":["Open"],"url":"https://a/open","version":"latest",
 +         "sha256":"no_check","artifacts":[{"app":["Open.app"]}]},
 +        {"token":"plain","name":["Plain"],"url":"http://a/plain","version":"1",
 +         "sha256":"cc","artifacts":[{"app":["Plain.app"]}]},
@@ -5005,13 +5267,14 @@ index 00000000..58a25cc0
 +         "disabled":true,"artifacts":[{"app":["Gone.app"]}]}]"#;
 +    let found = Homebrew::listing(json).unwrap();
 +    let ids: Vec<_> = found.iter().map(|(app, _)| app.id.as_str()).collect();
-+    assert_eq!(ids, ["one", "open"]);
++    assert_eq!(ids, ["one", "open@6"]);
 +    let (one, lead) = &found[0];
 +    assert_eq!((one.version.as_str(), one.checked), ("2.0", true));
 +    assert_eq!(
 +        (lead.url.as_str(), lead.sha256.as_str()),
 +        ("https://a/old", "bb")
 +    );
++    assert_eq!(found[1].0.name, "Open (6)");
 +    assert!(!found[1].0.checked && found[1].1.sha256.is_empty());
 +}
 diff --git a/src/losos-catalogues/src/tests/mod.rs b/src/losos-catalogues/src/tests/mod.rs
@@ -5820,7 +6083,7 @@ index 00000000..beeef78f
 +    }
 +}
 diff --git a/tools/android-app-support-test b/tools/android-app-support-test
-index 5669514c..cff3cf5d 100755
+index 5669514c..5fa7f71d 100755
 --- a/tools/android-app-support-test
 +++ b/tools/android-app-support-test
 @@ -22,78 +22,12 @@ set -euo pipefail
@@ -5906,6 +6169,37 @@ index 5669514c..cff3cf5d 100755
  
  step "What the Pixel is"
  serial=$(android-app-support status | jq -r .serial)
+@@ -104,6 +38,14 @@ adb -s "$serial" shell wm size | tee -a "$out/getprop.txt"
+ adb -s "$serial" shell wm density | tee -a "$out/getprop.txt"
+ grep -q '^\[ro.build.version.release\]: \[17\]' "$out/getprop.txt" || fail "the Pixel does not run Android 17"
+ 
++step "How the Pixel describes itself to the Store"
++android-app-support device > "$out/device.txt"
++cat "$out/device.txt"
++grep -q '^sdk=37' "$out/device.txt" || fail "the description has no Android version"
++grep -q '^abis=x86_64' "$out/device.txt" || fail "the description has no processor"
++# Android's shell counts in 32 bits, which the memory in bytes is too big for.
++grep -Eq '^kilobytes=[1-9][0-9]{6,}$' "$out/device.txt" || fail "the description has no memory"
++
+ step "The apps it came with"
+ cp "$data/apps.tsv" "$out/apps-before.tsv"
+ cat "$data/apps.tsv"
+@@ -129,6 +71,15 @@ grep -qx 'Exec=android-app-support run org.fdroid.fdroid' "$entry" || fail "F-Dr
+ grep -qx 'StartupWMClass=android.org.fdroid.fdroid' "$entry" || fail "F-Droid's entry does not name its window"
+ cp "$data/icons/org.fdroid.fdroid.png" "$out/icons/"
+ 
++step "Installing an app of several files, and opening an address, as the Store does"
++android-app-support install --together "$apk"
++status=0
++android-app-support open-url "market://x';reboot'" || status=$?
++[ "$status" -eq 2 ] || fail "an address with a quote in it was not refused"
++status=0
++android-app-support open-url nothing-opens-this://x || status=$?
++[ "$status" -eq 1 ] || fail "an address no app opens did not end with 1"
++
+ step "Opening F-Droid in a window of its own"
+ android-app-support run org.fdroid.fdroid > "$out/scrcpy.log" 2>&1 &
+ window_pid=$!
 diff --git a/tools/android-app-trial/Cargo.toml b/tools/android-app-trial/Cargo.toml
 new file mode 100644
 index 00000000..711f3ea2
@@ -6062,10 +6356,10 @@ index 00000000..fab5a044
 +}
 diff --git a/tools/android-app-trial/src/phone.rs b/tools/android-app-trial/src/phone.rs
 new file mode 100644
-index 00000000..c5c2994f
+index 00000000..b37d8178
 --- /dev/null
 +++ b/tools/android-app-trial/src/phone.rs
-@@ -0,0 +1,187 @@
+@@ -0,0 +1,199 @@
 +//! The virtual Pixel, through `adb` and LosOS's own programs.
 +
 +use std::{
@@ -6110,12 +6404,24 @@ index 00000000..c5c2994f
 +    }
 +
 +    /// The packages people installed, `package:` before each.
-+    fn packages(&self) -> Result<HashSet<String>, Failure> {
++    pub fn packages(&self) -> Result<HashSet<String>, Failure> {
 +        let list = self.shell(&["pm", "list", "packages", "-3"])?;
 +        let names = list
 +            .lines()
 +            .filter_map(|line| line.strip_prefix("package:"));
 +        Ok(names.map(str::to_owned).collect())
++    }
++
++    /// Starts it again after it stopped, with none but `own` left on it.
++    pub fn start_again(&self, own: &HashSet<String>) -> Result<(), Failure> {
++        // A start does nothing to one that still runs but no longer answers.
++        for command in ["stop", "start"] {
++            Program::output(Command::new("android-app-support").arg(command))?;
++        }
++        for package in self.packages()?.difference(own) {
++            self.remove(package)?;
++        }
++        Ok(())
 +    }
 +
 +    /// Installs `SOURCE/ID` as the Store does.
@@ -6636,10 +6942,10 @@ index 00000000..9cd4b6ab
 +}
 diff --git a/tools/android-app-trial/src/result.rs b/tools/android-app-trial/src/result.rs
 new file mode 100644
-index 00000000..8a5707b9
+index 00000000..811faaf7
 --- /dev/null
 +++ b/tools/android-app-trial/src/result.rs
-@@ -0,0 +1,67 @@
+@@ -0,0 +1,105 @@
 +//! What an app's openings came to.
 +
 +use serde::{Deserialize, Serialize};
@@ -6685,7 +6991,18 @@ index 00000000..8a5707b9
 +    pub said: Vec<String>,
 +}
 +
-+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
++impl Opening {
++    /// It came to none.
++    pub fn not(outcome: Outcome, why: String) -> Self {
++        Self {
++            outcome,
++            seconds: 0,
++            said: vec![why],
++        }
++    }
++}
++
++#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 +pub struct Trial {
 +    /// `SOURCE/ID`, as the Store has it.
 +    pub app: String,
@@ -6696,6 +7013,21 @@ index 00000000..8a5707b9
 +}
 +
 +impl Trial {
++    pub fn new(app: &str) -> Self {
++        Self {
++            app: app.to_owned(),
++            ..Self::default()
++        }
++    }
++
++    /// One that nothing is known of, and why.
++    pub fn untried(app: &str, why: String) -> Self {
++        Self {
++            openings: vec![Opening::not(Outcome::Untested, why)],
++            ..Self::new(app)
++        }
++    }
++
 +    /// The best of its openings: one that works once can work.
 +    pub fn outcome(&self) -> Outcome {
 +        let outcomes = self.openings.iter().map(|opening| opening.outcome);
@@ -6705,6 +7037,18 @@ index 00000000..8a5707b9
 +    /// It didn't open every time.
 +    pub fn wavers(&self) -> bool {
 +        self.outcome() == Outcome::Opened && self.openings.len() > 1
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn an_app_the_pixel_stopped_under_is_not_known() {
++        let trial = Trial::untried("fdroid/org.example", "the Pixel stopped".to_owned());
++        assert_eq!(trial.outcome(), Outcome::Untested);
++        assert!(!trial.wavers());
 +    }
 +}
 diff --git a/tools/android-app-trial/src/store.rs b/tools/android-app-trial/src/store.rs
@@ -6762,13 +7106,14 @@ index 00000000..22b9357e
 +}
 diff --git a/tools/android-app-trial/src/trial.rs b/tools/android-app-trial/src/trial.rs
 new file mode 100644
-index 00000000..9a409ae7
+index 00000000..15945177
 --- /dev/null
 +++ b/tools/android-app-trial/src/trial.rs
-@@ -0,0 +1,169 @@
+@@ -0,0 +1,179 @@
 +//! Opening one job's apps, one after the other.
 +
 +use std::{
++    collections::HashSet,
 +    fs,
 +    path::{Path, PathBuf},
 +    process::Child,
@@ -6785,6 +7130,8 @@ index 00000000..9a409ae7
 +
 +pub struct Stage {
 +    phone: Phone,
++    /// What was on it before any of the apps.
++    own: HashSet<String>,
 +    /// The folder losos-catalogues writes.
 +    lists: PathBuf,
 +    out: PathBuf,
@@ -6806,8 +7153,10 @@ index 00000000..9a409ae7
 +
 +    pub fn set(lists: &Path, out: &Path) -> Result<Self, Failure> {
 +        fs::create_dir_all(out)?;
++        let phone = Phone::running()?;
 +        Ok(Self {
-+            phone: Phone::running()?,
++            own: phone.packages()?,
++            phone,
 +            lists: lists.to_owned(),
 +            out: out.to_owned(),
 +        })
@@ -6817,11 +7166,26 @@ index 00000000..9a409ae7
 +    /// that ends early leaves what it knows.
 +    pub fn open(&self, apps: &[&str]) -> Result<(), Failure> {
 +        for app in apps {
-+            let trial = self.attempt(app)?;
++            let trial = self.persist(app)?;
 +            println!("{app} {}: {}", trial.version, trial.outcome().words());
 +            fs::write(self.file(app, "json"), serde_json::to_vec_pretty(&trial)?)?;
 +        }
 +        Ok(())
++    }
++
++    /// The emulator itself crashes now and then, which says nothing of the
++    /// app: the Pixel is started again and the app tried once more.
++    fn persist(&self, app: &str) -> Result<Trial, Failure> {
++        let mut why = String::new();
++        for _ in 0..2 {
++            match self.attempt(app) {
++                Ok(trial) => return Ok(trial),
++                Err(error) => why = format!("the Pixel stopped: {error}"),
++            }
++            eprintln!("{app}: {why}");
++            self.phone.start_again(&self.own)?;
++        }
++        Ok(Trial::untried(app, why))
 +    }
 +
 +    fn file(&self, app: &str, ending: &str) -> PathBuf {
@@ -6830,13 +7194,7 @@ index 00000000..9a409ae7
 +
 +    fn attempt(&self, app: &str) -> Result<Trial, Failure> {
 +        let since = Instant::now();
-+        let mut trial = Trial {
-+            app: app.to_owned(),
-+            package: String::new(),
-+            version: String::new(),
-+            install_seconds: 0,
-+            openings: Vec::new(),
-+        };
++        let mut trial = Trial::new(app);
 +        let installed = self.phone.install(app)?;
 +        trial.install_seconds = since.elapsed().as_secs();
 +        let (outcome, why) = match installed {
@@ -6862,11 +7220,7 @@ index 00000000..9a409ae7
 +            }
 +            Install::NotGot(why) => (Outcome::Untested, why),
 +        };
-+        trial.openings.push(Opening {
-+            outcome,
-+            seconds: 0,
-+            said: vec![why],
-+        });
++        trial.openings.push(Opening::not(outcome, why));
 +        Ok(trial)
 +    }
 +
@@ -7007,7 +7361,7 @@ index 00000000..31f0bf48
 +}
 diff --git a/tools/android-pixel.sh b/tools/android-pixel.sh
 new file mode 100644
-index 00000000..e2b4ba67
+index 00000000..58743f40
 --- /dev/null
 +++ b/tools/android-pixel.sh
 @@ -0,0 +1,87 @@
@@ -7020,7 +7374,7 @@ index 00000000..e2b4ba67
 +# Needs: Nix, adb, jq, Xvfb, /dev/kvm, a user manager (loginctl
 +# enable-linger), unprivileged user namespaces, and Mesa at
 +# /run/opengl-driver.
-+# shellcheck disable=SC2154 # out
++# shellcheck disable=SC2154,SC2034 # out is the script's, xvfb is for it
 +
 +step() { printf '\n== %s\n' "$*"; }
 +fail() {
@@ -7098,3 +7452,15 @@ index 00000000..e2b4ba67
 +    fail "the setup unit is still running after the Pixel booted"
 +  fi
 +}
+diff --git a/website/sidebars.js b/website/sidebars.js
+index 741ebd0f..df98b704 100644
+--- a/website/sidebars.js
++++ b/website/sidebars.js
+@@ -66,6 +66,7 @@ module.exports = {
+         'rendering',
+         'battery',
+         'android-apps',
++        'android-app-trial',
+         'macos-apps',
+         'macos-arm64',
+         'app-windows',
