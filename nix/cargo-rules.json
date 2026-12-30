@@ -1,0 +1,311 @@
+{
+  "exclude": [],
+  "adopting": [
+    "no-std"
+  ],
+  "baseline": {
+    "crates/backup/Cargo.toml": {
+      "no-std": 1
+    },
+    "crates/backup/src/lib.rs": {
+      "long-doc-comment": 1
+    },
+    "crates/credentials/Cargo.toml": {
+      "no-std": 1
+    },
+    "crates/credentials/src/adopt.rs": {
+      "long-doc-comment": 1
+    },
+    "crates/credentials/src/lib.rs": {
+      "long-doc-comment": 1
+    },
+    "crates/grow/Cargo.toml": {
+      "no-std": 1
+    },
+    "crates/grow/src/lib.rs": {
+      "long-doc-comment": 1
+    },
+    "crates/grow/src/plan.rs": {
+      "long-doc-comment": 1
+    },
+    "crates/install/Cargo.toml": {
+      "no-std": 1
+    },
+    "crates/install/src/block.rs": {
+      "short-name": 2
+    },
+    "crates/install/src/keyfile.rs": {
+      "long-doc-comment": 1
+    },
+    "crates/install/src/lib.rs": {
+      "long-doc-comment": 1
+    },
+    "crates/install/src/unlock.rs": {
+      "long-doc-comment": 1
+    },
+    "crates/install/tests/install/tang.rs": {
+      "constant": 1
+    },
+    "crates/libvirt/Cargo.toml": {
+      "no-std": 1
+    },
+    "crates/libvirt/src/define.rs": {
+      "long-doc-comment": 1
+    },
+    "crates/libvirt/src/upload.rs": {
+      "constant": 1
+    },
+    "crates/logs/Cargo.toml": {
+      "no-std": 1
+    },
+    "crates/logs/src/catalogue.rs": {
+      "long-doc-comment": 1
+    },
+    "crates/logs/src/entry.rs": {
+      "short-name": 1
+    },
+    "crates/logs/src/files.rs": {
+      "short-name": 1
+    },
+    "crates/logs/src/journal.rs": {
+      "long-doc-comment": 2,
+      "short-name": 3
+    },
+    "crates/logs/src/lib.rs": {
+      "long-doc-comment": 1
+    },
+    "crates/logs/src/params.rs": {
+      "long-doc-comment": 1
+    },
+    "crates/logs/src/query.rs": {
+      "short-name": 2
+    },
+    "crates/logs/src/service.rs": {
+      "short-name": 1
+    },
+    "crates/logs/tests/service.rs": {
+      "constant": 1
+    },
+    "crates/machines/Cargo.toml": {
+      "no-std": 1
+    },
+    "crates/machines/src/host.rs": {
+      "long-doc-comment": 1
+    },
+    "crates/machines/src/host/acting.rs": {
+      "long-doc-comment": 2
+    },
+    "crates/machines/src/lib.rs": {
+      "long-doc-comment": 1
+    },
+    "crates/mdx/Cargo.toml": {
+      "no-std": 1
+    },
+    "crates/mdx/src/figures/chart_data.rs": {
+      "short-name": 2
+    },
+    "crates/mdx/src/figures/chart_marks.rs": {
+      "short-name": 4
+    },
+    "crates/mdx/src/lib.rs": {
+      "long-doc-comment": 1
+    },
+    "crates/mdx/src/math.rs": {
+      "constant": 1
+    },
+    "crates/mdx/src/notes/block_id.rs": {
+      "short-name": 2
+    },
+    "crates/mdx/src/notes/callout.rs": {
+      "short-name": 1
+    },
+    "crates/mdx/src/notes/comments.rs": {
+      "short-name": 1
+    },
+    "crates/mdx/src/notes/convert.rs": {
+      "long-doc-comment": 1,
+      "short-name": 1
+    },
+    "crates/mdx/src/notes/convert_walk.rs": {
+      "short-name": 2
+    },
+    "crates/mdx/src/notes/draw.rs": {
+      "short-name": 4
+    },
+    "crates/mdx/src/notes/draw_link.rs": {
+      "short-name": 3
+    },
+    "crates/mdx/src/notes/mod.rs": {
+      "long-doc-comment": 1
+    },
+    "crates/mdx/src/notes/pass.rs": {
+      "long-doc-comment": 1
+    },
+    "crates/mdx/src/page/mod.rs": {
+      "long-doc-comment": 1,
+      "short-name": 1
+    },
+    "crates/mdx/src/page/place.rs": {
+      "short-name": 1
+    },
+    "crates/mdx/src/render/lists.rs": {
+      "short-name": 2
+    },
+    "crates/mdx/src/render/mod.rs": {
+      "short-name": 1
+    },
+    "crates/mdx/src/sanitize/mod.rs": {
+      "constant": 2,
+      "long-doc-comment": 1
+    },
+    "crates/mdx/src/wasm.rs": {
+      "short-name": 1
+    },
+    "crates/mdx/tests/hostile_markup.rs": {
+      "constant": 3
+    },
+    "crates/mdx/tests/page.rs": {
+      "constant": 1
+    },
+    "crates/mdx/tests/page_refusals.rs": {
+      "constant": 1
+    },
+    "crates/plugin-host/Cargo.toml": {
+      "no-std": 1
+    },
+    "crates/plugin-host/src/exec.rs": {
+      "short-name": 1
+    },
+    "crates/plugin-host/src/files/mod.rs": {
+      "short-name": 1
+    },
+    "crates/plugin-host/src/imports/mod.rs": {
+      "short-name": 1
+    },
+    "crates/plugin-host/src/lib.rs": {
+      "long-doc-comment": 1
+    },
+    "crates/plugin-host/src/manifest/expand.rs": {
+      "short-name": 1
+    },
+    "crates/plugin-host/src/manifest/rules.rs": {
+      "short-name": 6
+    },
+    "crates/plugin-host/src/net/allow.rs": {
+      "short-name": 1
+    },
+    "crates/plugin-host/src/net/mod.rs": {
+      "long-doc-comment": 1
+    },
+    "crates/plugin-host/src/runtime/load.rs": {
+      "short-name": 1
+    },
+    "crates/plugin-host/src/trust.rs": {
+      "long-doc-comment": 1,
+      "short-name": 1
+    },
+    "crates/plugin-host/src/units/mod.rs": {
+      "long-doc-comment": 1
+    },
+    "crates/plugin-sdk/Cargo.toml": {
+      "no-std": 1
+    },
+    "crates/plugin-sdk/src/caller.rs": {
+      "short-name": 1
+    },
+    "crates/plugin-sdk/src/error.rs": {
+      "short-name": 1
+    },
+    "crates/plugin-sdk/src/form.rs": {
+      "short-name": 1
+    },
+    "crates/plugin-sdk/src/lib.rs": {
+      "long-doc-comment": 1
+    },
+    "crates/plugin-sdk/src/request.rs": {
+      "short-name": 1
+    },
+    "crates/plugin-sdk/src/response.rs": {
+      "short-name": 1
+    },
+    "crates/plugin-sdk/src/state.rs": {
+      "short-name": 1
+    },
+    "crates/redact/Cargo.toml": {
+      "no-std": 1
+    },
+    "crates/redact/src/check.rs": {
+      "short-name": 3
+    },
+    "crates/redact/src/random.rs": {
+      "short-name": 2
+    },
+    "crates/redact/tests/profiles.rs": {
+      "constant": 1
+    },
+    "crates/report/src/lib.rs": {
+      "long-doc-comment": 1
+    },
+    "crates/report/src/redact.rs": {
+      "short-name": 1
+    },
+    "crates/security/Cargo.toml": {
+      "no-std": 1
+    },
+    "crates/sheets-core/Cargo.toml": {
+      "no-std": 1
+    },
+    "crates/sheets-core/src/eval.rs": {
+      "short-name": 1
+    },
+    "crates/sheets-core/src/lex.rs": {
+      "short-name": 1
+    },
+    "crates/sheets-core/src/lib.rs": {
+      "long-doc-comment": 1
+    },
+    "crates/sheets-core/src/range.rs": {
+      "short-name": 1
+    },
+    "crates/sheets-core/src/sql.rs": {
+      "short-name": 3
+    },
+    "crates/sheets-core/tests/range_aggregates.rs": {
+      "constant": 3
+    },
+    "crates/system/Cargo.toml": {
+      "no-std": 1
+    },
+    "crates/system/src/client/mod.rs": {
+      "long-doc-comment": 3
+    },
+    "crates/system/src/daemon/mod.rs": {
+      "long-doc-comment": 1
+    },
+    "crates/system/src/lib.rs": {
+      "long-doc-comment": 1
+    },
+    "crates/system/src/unit.rs": {
+      "constant": 2,
+      "long-doc-comment": 1
+    },
+    "crates/trace/Cargo.toml": {
+      "no-std": 1
+    },
+    "crates/trace/src/lib.rs": {
+      "long-doc-comment": 1
+    },
+    "crates/unit-watch/Cargo.toml": {
+      "no-std": 1
+    },
+    "crates/unit-watch/src/lib.rs": {
+      "long-doc-comment": 1
+    },
+    "crates/unit-watch/src/transient.rs": {
+      "long-doc-comment": 1
+    },
+    "crates/unit-watch/src/watch.rs": {
+      "long-doc-comment": 1
+    }
+  }
+}

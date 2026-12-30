@@ -1,0 +1,23 @@
+{
+  "crates/install/src/block.rs": {
+    "open-field": 9
+  },
+  "crates/install/src/machine.rs": {
+    "open-field": 3
+  },
+  "crates/install/src/options.rs": {
+    "open-field": 14
+  },
+  "crates/install/src/paths.rs": {
+    "open-field": 8
+  },
+  "crates/install/src/runner.rs": {
+    "open-field": 3
+  },
+  "crates/install/src/step.rs": {
+    "open-field": 1
+  },
+  "crates/install/src/tang.rs": {
+    "open-field": 4
+  }
+}

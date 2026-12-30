@@ -1,0 +1,15 @@
+{
+  "crates/unit-watch/src/poll.rs": {
+    "inline-test": 1
+  },
+  "crates/unit-watch/src/record.rs": {
+    "open-field": 1
+  },
+  "crates/unit-watch/src/systemd.rs": {
+    "open-field": 4
+  },
+  "crates/unit-watch/src/transient.rs": {
+    "inline-test": 1,
+    "open-field": 4
+  }
+}

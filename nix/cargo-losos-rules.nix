@@ -1,9 +1,11 @@
-# The cargo-losos-rules crate: `cargo losos-rules`, the code rules clippy
-# cannot check over the workspace. The flake exposes it as a package.
+# The cargo-losos-rules crate: `cargo losos-rules`, the code rules and
+# clippy's lints over a workspace. The flake exposes it as a package; cargo,
+# rustc and clippy come from the PATH it runs on, so they are the ones the
+# workspace is built with.
 { lib, rustPlatform }:
 rustPlatform.buildRustPackage {
   pname = "cargo-losos-rules";
-  version = "0.1.0";
+  inherit ((lib.importTOML ../crates/cargo-losos-rules/Cargo.toml).package) version;
   src = lib.fileset.toSource {
     root = ../.;
     fileset = lib.fileset.unions [

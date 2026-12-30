@@ -1,0 +1,44 @@
+{
+  "crates/plugin-host/src/exec.rs": {
+    "open-field": 2
+  },
+  "crates/plugin-host/src/files/atomic.rs": {
+    "open-field": 2
+  },
+  "crates/plugin-host/src/files/mod.rs": {
+    "open-field": 3
+  },
+  "crates/plugin-host/src/imports/mod.rs": {
+    "open-field": 6
+  },
+  "crates/plugin-host/src/manifest/expand.rs": {
+    "open-field": 1
+  },
+  "crates/plugin-host/src/manifest/mod.rs": {
+    "open-field": 12
+  },
+  "crates/plugin-host/src/manifest/raw.rs": {
+    "open-field": 21
+  },
+  "crates/plugin-host/src/manifest/types.rs": {
+    "open-field": 17
+  },
+  "crates/plugin-host/src/net/allow.rs": {
+    "open-field": 3
+  },
+  "crates/plugin-host/src/net/exchange.rs": {
+    "open-field": 8
+  },
+  "crates/plugin-host/src/route.rs": {
+    "open-field": 1
+  },
+  "crates/plugin-host/src/runtime/mod.rs": {
+    "open-field": 7
+  },
+  "crates/plugin-host/src/trust.rs": {
+    "open-field": 6
+  },
+  "crates/plugin-host/src/units/mod.rs": {
+    "open-field": 2
+  }
+}

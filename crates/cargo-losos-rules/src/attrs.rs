@@ -4,9 +4,13 @@ use syn::punctuated::Punctuated;
 use syn::{Attribute, Meta, Token};
 
 /// Questions asked of one attribute list.
-pub(crate) struct Attributes<'a>(pub(crate) &'a [Attribute]);
+pub(crate) struct Attributes<'a>(&'a [Attribute]);
 
-impl Attributes<'_> {
+impl<'a> Attributes<'a> {
+    pub(crate) fn new(attrs: &'a [Attribute]) -> Attributes<'a> {
+        Attributes(attrs)
+    }
+
     /// `#[cfg(test)]`, so the item is compiled for tests only.
     pub(crate) fn is_cfg_test(&self) -> bool {
         self.0.iter().any(|attr| {
