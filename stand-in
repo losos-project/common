@@ -1,2 +1,0 @@
-#!/bin/bash
-case $1 in device) cat "$FAKE_DEVICE";; status) echo '{"state":"running","ready":true,"setup":"done","installed":true}';; install) echo "INSTALL:"; for f in "$@"; do [ -f "$f" ] && ls -l "$f"; done; exit 0;; *) echo "$@";; esac
