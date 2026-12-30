@@ -16,6 +16,9 @@ pkgs.rustPlatform.buildRustPackage {
     lockFile = "${src}/Cargo.lock";
     allowBuiltinFetchGit = true;
   };
+  # The C libraries come from the crates Cargo.lock names, as in `cargo test`;
+  # nixpkgs' hook would link its own copies, which may not match the bindings.
+  dontCargoUseSystemLibs = true;
   nativeBuildInputs = [
     pkgs.clippy
     pkgs.rustfmt
