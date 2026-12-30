@@ -6,7 +6,7 @@ use std::net::TcpListener;
 
 use ghcr_cache_core::Config;
 use losos_ghcr_cache::KeepAwake;
-use stub::{Proxy, Stub};
+use stub::{Proxy, Stub, StubStore};
 
 /// A keepalive for `address` from 07:00 to 19:00.
 fn keep_awake(address: &str) -> KeepAwake {
@@ -164,4 +164,27 @@ async fn it_reaches_the_proxy_without_changing_the_totals() {
 async fn an_address_that_does_not_answer_is_no_error() {
     let keep_awake = keep_awake("http://127.0.0.1:1/");
     assert!(keep_awake.ask(12 * 60 * 60).await.is_none());
+}
+
+#[actix_web::test]
+async fn a_store_keeps_the_totals_for_the_next_proxy() {
+    let (registry, store) = (Stub::start_registry(), StubStore::start());
+    let first = Proxy::with_store(&registry, "0", &store);
+    first.get(&Stub::narinfo_path()).await;
+    first.save().await;
+    first.save().await;
+    let second = Proxy::with_store(&registry, "0", &store);
+    second.get(&Stub::narinfo_path()).await;
+    second.save().await;
+    let totals = second.stats().await;
+    assert!(totals.contains(r#""narinfo_hit":2"#), "{totals}");
+    assert!(totals.contains(r#""minutes":[[2,0]]"#), "{totals}");
+}
+
+#[actix_web::test]
+async fn a_store_that_does_not_answer_loses_nothing() {
+    let proxy = Proxy::with_store(&Stub::start_registry(), "0", "redis://127.0.0.1:1");
+    proxy.get(&Stub::narinfo_path()).await;
+    proxy.save().await;
+    assert!(proxy.stats().await.contains(r#""narinfo_hit":1"#));
 }
