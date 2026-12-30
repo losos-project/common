@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use crate::gate::Args;
+use crate::args::Args;
 
 fn parse(args: &[&str]) -> anyhow::Result<Args> {
     Args::parse(args.iter().map(|arg| (*arg).to_owned()))
@@ -11,13 +11,28 @@ fn parse(args: &[&str]) -> anyhow::Result<Args> {
 #[test]
 fn cargo_s_subcommand_name_is_skipped() {
     let args = parse(&["losos-rules", "src/main.rs"]).expect("parses");
-    assert_eq!(args.files, [PathBuf::from("src/main.rs")]);
-    assert!(!args.update);
+    assert_eq!(*args.files(), [PathBuf::from("src/main.rs")]);
+    assert!(!args.update());
 }
 
 #[test]
 fn update_takes_no_files() {
-    assert!(parse(&["losos-rules", "--update"]).expect("parses").update);
+    assert!(
+        parse(&["losos-rules", "--update"])
+            .expect("parses")
+            .update()
+    );
     assert!(parse(&["--update", "src/main.rs"]).is_err());
     assert!(parse(&["--frobnicate"]).is_err());
+}
+
+#[test]
+fn everything_after_clippy_is_cargos() {
+    let args = parse(&["losos-rules", "--clippy", "-p", "thing", "--fix"]).expect("parses");
+    assert_eq!(
+        args.clippy(),
+        Some(&["-p", "thing", "--fix"].map(str::to_owned)[..])
+    );
+    assert_eq!(parse(&["losos-rules"]).expect("parses").clippy(), None);
+    assert!(parse(&["src/main.rs", "--clippy"]).is_err());
 }

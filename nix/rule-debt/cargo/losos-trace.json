@@ -1,0 +1,9 @@
+{
+  "crates/trace/src/format.rs": {
+    "inline-test": 1,
+    "open-field": 1
+  },
+  "crates/trace/src/priority.rs": {
+    "inline-test": 1
+  }
+}

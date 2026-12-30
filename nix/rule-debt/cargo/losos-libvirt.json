@@ -1,0 +1,15 @@
+{
+  "crates/libvirt/src/connection.rs": {
+    "inline-test": 1,
+    "open-field": 4
+  },
+  "crates/libvirt/src/domain.rs": {
+    "open-field": 3
+  },
+  "crates/libvirt/src/storage.rs": {
+    "open-field": 5
+  },
+  "crates/libvirt/src/wire/header.rs": {
+    "open-field": 6
+  }
+}

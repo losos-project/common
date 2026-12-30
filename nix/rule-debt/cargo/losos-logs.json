@@ -1,0 +1,20 @@
+{
+  "crates/logs/src/catalogue.rs": {
+    "open-field": 4
+  },
+  "crates/logs/src/entry.rs": {
+    "open-field": 9
+  },
+  "crates/logs/src/http.rs": {
+    "open-field": 5
+  },
+  "crates/logs/src/journal.rs": {
+    "open-field": 3
+  },
+  "crates/logs/src/params.rs": {
+    "open-field": 9
+  },
+  "crates/logs/src/query.rs": {
+    "open-field": 8
+  }
+}

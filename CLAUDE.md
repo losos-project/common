@@ -12,8 +12,10 @@ Code shared by LosOS (dasmatus/losos) and LosOS Desktop
 - Every source file stays within 200 lines (`tools/check-lines`). Split by
   purpose, never mechanically.
 - Rust: one Cargo workspace; `unsafe_code = "forbid"`; clippy `all`,
-  `pedantic`, `perf` and `too_many_lines` denied, with no `allow`
-  attributes; every function a method (main and tests exempt); enums, not
+  `pedantic`, `perf` and `too_many_lines` denied by
+  `cargo losos-rules --clippy`, never by a table in a `Cargo.toml`, with no
+  `allow` attributes; the other rules held by `cargo losos-rules`; every
+  function a method (main and tests exempt); enums, not
   constants; doc comments at most five lines; no dependency that is not
   needed.
 - Lint only with Cargo and Bun. No other linters or type checkers.

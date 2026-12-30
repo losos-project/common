@@ -9,19 +9,23 @@ use crate::rule::{Finding, Rule};
 #[derive(Default)]
 pub(crate) struct Report {
     /// Counts of the ratcheted rules, per file, for `--update`.
-    pub(crate) found: BTreeMap<String, Counts>,
+    found: BTreeMap<String, Counts>,
     broken: Vec<String>,
     fell: Vec<String>,
     checked: usize,
 }
 
 impl Report {
+    pub(crate) fn found(&self) -> &BTreeMap<String, Counts> {
+        &self.found
+    }
+
     fn list(file: &str, findings: &[&Finding], into: &mut Vec<String>) {
         for finding in findings {
             into.push(format!(
                 "  {file}: {} ({})",
-                finding.what,
-                finding.rule.name()
+                finding.what(),
+                finding.rule().name()
             ));
         }
     }
@@ -30,8 +34,8 @@ impl Report {
     pub(crate) fn add(&mut self, file: &str, findings: &[Finding], baseline: &Baseline) {
         self.checked += 1;
         for rule in Rule::all() {
-            let of_rule: Vec<&Finding> = findings.iter().filter(|f| f.rule == rule).collect();
-            if !rule.is_baselined() {
+            let of_rule: Vec<&Finding> = findings.iter().filter(|f| f.rule() == rule).collect();
+            if !baseline.counts(rule) {
                 Self::list(file, &of_rule, &mut self.broken);
                 continue;
             }
@@ -73,18 +77,22 @@ impl Report {
             println!("{}", self.fell.join("\n"));
         }
         if !self.broken.is_empty() {
-            eprintln!("cargo losos-rules: code rules broken (.claude/CLAUDE.md, Rules):");
+            eprintln!("cargo losos-rules: code rules broken:");
             eprintln!("{}", self.broken.join("\n"));
             eprintln!("The rules:");
             for rule in Rule::all() {
                 eprintln!("  {}: {}", rule.name(), rule.explain());
             }
+            eprintln!(
+                "Old code that moved to another file keeps its inline-test and open-field \
+                 findings: run `cargo losos-rules --update`."
+            );
             return false;
         }
         println!(
             "cargo losos-rules: {} files checked, {} baselined and not getting worse",
             self.checked,
-            baseline.baseline.len()
+            baseline.recorded().len()
         );
         true
     }

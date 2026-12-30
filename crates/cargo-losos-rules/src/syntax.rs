@@ -1,27 +1,27 @@
-//! Rules 1, 2, 4, 5 and 7 over one file's syntax tree.
+//! Rules 1, 2, 4, 5, 7 and 8's `extern crate std`, over one file's syntax tree.
 
 use syn::visit::{self, Visit};
 
 use crate::attrs::{Attributes, Silencer};
 use crate::names::ShortNames;
+use crate::no_std::NoStdCheck;
 use crate::rule::{Finding, Rule};
 
 /// Walks one parsed file and notes every rule it breaks.
 pub(crate) struct SyntaxCheck {
-    pub(crate) findings: Vec<Finding>,
+    findings: Vec<Finding>,
     test_depth: usize,
 }
 
 impl SyntaxCheck {
-    /// Checks `text`; `in_tests` says the whole file is test code.
-    pub(crate) fn check(text: &str, in_tests: bool) -> Result<Vec<Finding>, syn::Error> {
-        let file = syn::parse_file(text)?;
+    /// Checks `file`; `in_tests` says the whole file is test code.
+    pub(crate) fn check(file: &syn::File, in_tests: bool) -> Vec<Finding> {
         let mut check = SyntaxCheck {
             findings: Vec::new(),
             test_depth: usize::from(in_tests),
         };
-        check.visit_file(&file);
-        Ok(check.findings)
+        check.visit_file(file);
+        check.findings
     }
 
     fn note(&mut self, rule: Rule, what: String) {
@@ -60,22 +60,29 @@ impl<'ast> Visit<'ast> for SyntaxCheck {
         visit::visit_attribute(self, attr);
     }
 
+    fn visit_item(&mut self, node: &'ast syn::Item) {
+        if !self.in_tests() && NoStdCheck::brings_std_back(node) {
+            self.note(Rule::NoStd, "`extern crate std` outside tests".to_owned());
+        }
+        visit::visit_item(self, node);
+    }
+
     fn visit_item_mod(&mut self, node: &'ast syn::ItemMod) {
-        self.scoped(Attributes(&node.attrs).is_cfg_test(), |check| {
+        self.scoped(Attributes::new(&node.attrs).is_cfg_test(), |check| {
             visit::visit_item_mod(check, node);
         });
     }
 
     fn visit_item_impl(&mut self, node: &'ast syn::ItemImpl) {
         self.unsafe_marker(node.unsafety.as_ref(), "unsafe impl".to_owned());
-        self.scoped(Attributes(&node.attrs).is_cfg_test(), |check| {
+        self.scoped(Attributes::new(&node.attrs).is_cfg_test(), |check| {
             visit::visit_item_impl(check, node);
         });
     }
 
     fn visit_item_fn(&mut self, node: &'ast syn::ItemFn) {
         let name = &node.sig.ident;
-        let attrs = Attributes(&node.attrs);
+        let attrs = Attributes::new(&node.attrs);
         let test = attrs.is_test_function() || attrs.is_cfg_test();
         let entry = name == "main" || attrs.is_proc_macro();
         if !entry && !test && !self.in_tests() {
@@ -146,7 +153,7 @@ impl<'ast> Visit<'ast> for SyntaxCheck {
 
     fn visit_item_struct(&mut self, node: &'ast syn::ItemStruct) {
         self.short_name("type", &node.ident);
-        self.scoped(Attributes(&node.attrs).is_cfg_test(), |check| {
+        self.scoped(Attributes::new(&node.attrs).is_cfg_test(), |check| {
             visit::visit_item_struct(check, node);
         });
     }

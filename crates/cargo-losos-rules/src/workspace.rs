@@ -1,5 +1,5 @@
-//! The workspace as `cargo metadata` describes it: each member's folder,
-//! manifest and crate roots, and the Rust files under those folders.
+//! The workspace as `cargo metadata` describes it, and the Rust files under
+//! its members' folders.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -7,37 +7,31 @@ use std::process::Command;
 use anyhow::{Context, Result, bail};
 use serde::Deserialize;
 
-/// One member crate.
-#[derive(Debug, Deserialize)]
-pub(crate) struct Member {
-    pub(crate) manifest_path: PathBuf,
-    pub(crate) targets: Vec<Target>,
-}
-
-/// One target of a member: a library, a binary, a test, a build script.
-#[derive(Debug, Deserialize)]
-pub(crate) struct Target {
-    pub(crate) src_path: PathBuf,
-}
+use crate::member::Member;
 
 /// `cargo metadata --no-deps`, the parts read here.
 #[derive(Debug, Deserialize)]
 pub(crate) struct Workspace {
-    pub(crate) workspace_root: PathBuf,
-    pub(crate) packages: Vec<Member>,
-}
-
-impl Member {
-    pub(crate) fn dir(&self) -> &Path {
-        self.manifest_path.parent().unwrap_or(Path::new(""))
-    }
+    workspace_root: PathBuf,
+    packages: Vec<Member>,
 }
 
 impl Workspace {
-    /// Asks the cargo that ran this (`$CARGO`), or the one on PATH.
+    pub(crate) fn workspace_root(&self) -> &Path {
+        &self.workspace_root
+    }
+
+    pub(crate) fn packages(&self) -> &[Member] {
+        &self.packages
+    }
+
+    /// The cargo that ran this (`$CARGO`), or the one on PATH.
+    pub(crate) fn cargo() -> std::ffi::OsString {
+        std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into())
+    }
+
     pub(crate) fn load() -> Result<Workspace> {
-        let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
-        let output = Command::new(cargo)
+        let output = Command::new(Self::cargo())
             .args(["metadata", "--format-version", "1", "--no-deps"])
             .output()
             .context("cannot run `cargo metadata`")?;

@@ -1,5 +1,6 @@
-# The workspace's gate: rustfmt, clippy with warnings denied, and the tests,
-# in one derivation so a check never passes on a stale build of another.
+# The workspace's gate: rustfmt, the code rules, clippy and the tests, in one
+# derivation so a check never passes on a stale build of another. The rules
+# and clippy's lints are cargo-losos-rules's, built from this same tree.
 # The plugin SDK (crates/plugin-sdk) is also linted for wasm32, the target
 # plugins are built for, where its bindings export and import for real.
 # losos-mdx and losos-sheets-core are also linted for wasm32 with their
@@ -18,10 +19,13 @@ pkgs.rustPlatform.buildRustPackage {
   buildPhase = ''
     runHook preBuild
     cargo fmt --all --check
-    cargo clippy --workspace --all-targets --offline -- -D warnings
-    cargo clippy -p losos-plugin --target wasm32-unknown-unknown --offline -- -D warnings
-    cargo clippy -p losos-mdx --features wasm --target wasm32-unknown-unknown --offline -- -D warnings
-    cargo clippy -p losos-sheets-core --features wasm --target wasm32-unknown-unknown --offline -- -D warnings
+    lososRules() { cargo run --quiet --offline -p cargo-losos-rules -- losos-rules "$@"; }
+    lososRules
+    lososRules --bare
+    lososRules --clippy --workspace --all-targets --offline
+    lososRules --clippy -p losos-plugin --target wasm32-unknown-unknown --offline
+    lososRules --clippy -p losos-mdx --features wasm --target wasm32-unknown-unknown --offline
+    lososRules --clippy -p losos-sheets-core --features wasm --target wasm32-unknown-unknown --offline
     runHook postBuild
   '';
   checkPhase = ''
