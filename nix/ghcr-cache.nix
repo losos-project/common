@@ -23,6 +23,10 @@ rustPlatform.buildRustPackage {
   dontCargoUseSystemLibs = true;
   # The proxy reads the certificates when it starts, in its tests too.
   env.SSL_CERT_FILE = "${cacert}/etc/ssl/certs/ca-bundle.crt";
+  # Cargo writes a cache to its home. In CI, where builds run as root with no
+  # sandbox, that would leave /homeless-shelter behind, and Nix then refuses
+  # the next build.
+  preBuild = "export HOME=$TMPDIR";
   cargoBuildFlags = [
     "-p"
     "losos-ghcr-cache"
