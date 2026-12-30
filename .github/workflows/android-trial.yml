@@ -1,0 +1,53 @@
+# A trial, not for merging: the Store's Android sources on the virtual Pixel.
+name: android-trial
+on:
+  push:
+    branches: [claude/project-thread-ihlx0z]
+permissions:
+  contents: read
+jobs:
+  trial:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    env:
+      NIX_VERSION: "2.34.8"
+      NIX_INSTALLER_SHA256: "96c10e102c88809dd9ec0bee89200c4a51eae4c9f6d8698c26b16788d131e078"
+    steps:
+      - run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache /usr/share/swift
+      - name: Install Nix
+        run: |
+          curl -sSfL --proto '=https' "https://releases.nixos.org/nix/nix-$NIX_VERSION/install" -o install-nix
+          echo "$NIX_INSTALLER_SHA256  install-nix" | sha256sum -c -
+          sh install-nix --daemon --yes --no-channel-add
+          echo "experimental-features = nix-command flakes" | sudo tee -a /etc/nix/nix.conf
+          sudo systemctl restart nix-daemon
+          echo "/nix/var/nix/profiles/default/bin" >> "$GITHUB_PATH"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false, path: trial }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false, repository: losos-project/desktop, ref: 96fd0774862bd52bfdcf75248498eba8bcdb22d6, path: desktop }
+      - run: git -C desktop apply --index ../trial/trial.patch
+      - run: cargo build --release -p losos-catalogues
+        working-directory: desktop
+      - name: Give the runner's user what a person on the desktop has
+        working-directory: desktop
+        run: |
+          sudo apt-get install -y sqlite3 unzip > /dev/null
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          sudo chmod 0666 /dev/kvm
+          sudo loginctl enable-linger "$USER"
+          for _ in $(seq 30); do [ -S "/run/user/$(id -u)/bus" ] && break; sleep 1; done
+          echo "XDG_RUNTIME_DIR=/run/user/$(id -u)" >> "$GITHUB_ENV"
+          echo "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus" >> "$GITHUB_ENV"
+          sudo ln -sfn "$(nix build --no-link --print-out-paths --inputs-from . nixpkgs#mesa)" /run/opengl-driver
+      - name: Trial
+        working-directory: desktop
+        run: |
+          sed '/^step "The apps it came with"/,$d' tools/android-app-support-test > tools/android-trial
+          cat ../trial/trial.sh >> tools/android-trial
+          chmod +x tools/android-trial
+          nix shell nixpkgs#xvfb nixpkgs#xdotool nixpkgs#xprop nixpkgs#imagemagick nixpkgs#jq nixpkgs#android-tools \
+            --inputs-from . -c tools/android-trial "$RUNNER_TEMP/android"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: android-trial, path: "${{ runner.temp }}/android/", retention-days: 7 }
