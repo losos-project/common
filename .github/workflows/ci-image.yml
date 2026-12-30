@@ -28,6 +28,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   build:
+    # A repository made from this one as a template has nothing to publish here.
+    if: github.repository == 'losos-project/common'
     strategy:
       fail-fast: false
       matrix:
@@ -133,7 +135,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
   merge:
     needs: build
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && github.repository == 'losos-project/common'
     runs-on: ubuntu-latest
     permissions:
       contents: read

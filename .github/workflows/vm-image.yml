@@ -31,6 +31,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   build:
+    # A repository made from this one as a template has nothing to publish here.
+    if: github.repository == 'losos-project/common'
     runs-on: ubuntu-latest
     permissions:
       contents: read
