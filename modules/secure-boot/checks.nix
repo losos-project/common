@@ -77,6 +77,8 @@ in
       (verify enabled).requiredBy == [ roStoreMount ]
     ) "the verify unit is not required by the read-only store mount")
 
+    (assertMsg (hasInfix "/bin/systemctl --no-block poweroff" (verify enabled).script) "the verify script does not name systemctl by its path, which its PATH does not hold")
+
     (assertMsg (
       custom.losos.common.secureBoot.mediumHashParam == "custom.medium.sha256"
     ) "the custom parameter option is ignored")
