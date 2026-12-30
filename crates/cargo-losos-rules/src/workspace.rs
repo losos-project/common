@@ -74,6 +74,23 @@ impl Workspace {
         Ok(found)
     }
 
+    /// The text of every `.rs` file of `member`.
+    pub(crate) fn sources(&self, member: &Member, excluded: &[String]) -> Result<Vec<String>> {
+        let mut found = Vec::new();
+        self.walk(member.dir(), excluded, &mut found)?;
+        found
+            .iter()
+            .filter(|path| {
+                self.member_of(path)
+                    .is_some_and(|owner| owner.manifest_path() == member.manifest_path())
+            })
+            .map(|path| {
+                std::fs::read_to_string(path)
+                    .with_context(|| format!("cannot read {}", path.display()))
+            })
+            .collect()
+    }
+
     fn walk(&self, dir: &Path, excluded: &[String], found: &mut Vec<PathBuf>) -> Result<()> {
         let entries =
             std::fs::read_dir(dir).with_context(|| format!("cannot list {}", dir.display()))?;

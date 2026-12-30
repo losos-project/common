@@ -38,7 +38,9 @@ impl ManifestCheck {
             .collect()
     }
 
-    pub(crate) fn check(text: &str) -> Vec<Finding> {
+    /// `forbids` is false for a crate that may hold unsafe code: the
+    /// workspace's lints forbid that, so it cannot take them.
+    pub(crate) fn check(text: &str, forbids: bool) -> Vec<Finding> {
         let mut findings = Vec::new();
         let mut in_lints = false;
         let mut inherits = false;
@@ -60,7 +62,7 @@ impl ManifestCheck {
                 ));
             }
         }
-        if !inherits {
+        if forbids && !inherits {
             findings.push(Finding::new(
                 Rule::LocalLints,
                 "no `[lints] workspace = true`",

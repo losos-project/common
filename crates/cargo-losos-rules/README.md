@@ -49,6 +49,16 @@ A crate that needs std says why:
 std = "reads files"
 ```
 
+A small crate that does nothing but call one C library or system interface,
+and offers what that does as safe functions, may hold unsafe code. It names what
+it calls, and leaves `[lints] workspace = true` out, because that forbids unsafe
+code:
+
+```toml
+[package.metadata.losos]
+unsafe = "libpam"
+```
+
 ## Installing
 
 From the flake, `common.packages.${system}.cargo-losos-rules`, or without Nix:
