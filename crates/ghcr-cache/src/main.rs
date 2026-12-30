@@ -7,7 +7,7 @@ use std::{env, io};
 use actix_web::web::Data;
 use ghcr_cache_core::Config;
 use listenfd::ListenFd;
-use losos_ghcr_cache::{Cache, Page, Server};
+use losos_ghcr_cache::{Cache, KeepAwake, Page, Server};
 
 #[actix_web::main]
 async fn main() -> io::Result<()> {
@@ -23,6 +23,7 @@ async fn main() -> io::Result<()> {
         listener.local_addr()?
     );
     let page = Page::read(config.page_dir())?;
+    KeepAwake::new(&config).map_err(io::Error::other)?.start();
     let cache = Cache::new(config).map_err(io::Error::other)?;
     Server::run(listener, Data::new(cache), Data::new(page))?.await
 }
