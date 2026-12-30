@@ -1,4 +1,4 @@
-//! What the proxy answered since it started.
+//! What the proxy answered since its totals began.
 
 use alloc::{
     format,
@@ -67,10 +67,13 @@ impl Counter {
     }
 }
 
-/// The running totals.
+/// The running totals: what a store keeps, and what it was not told yet.
+/// Without a store everything stays in the second.
 #[derive(Debug, Default)]
 pub struct Counters {
+    kept: [AtomicU64; 12],
     slots: [AtomicU64; 12],
+    since: AtomicU64,
 }
 
 impl Counters {
@@ -85,7 +88,38 @@ impl Counters {
 
     #[must_use]
     pub fn get(&self, counter: Counter) -> u64 {
+        self.kept[counter as usize].load(Ordering::Relaxed) + self.unsaved(counter)
+    }
+
+    fn unsaved(&self, counter: Counter) -> u64 {
         self.slots[counter as usize].load(Ordering::Relaxed)
+    }
+
+    /// Every counter by name, with what the store has to add to it.
+    #[must_use]
+    pub fn to_save(&self) -> [(Counter, &'static str, u64); 12] {
+        Counter::all().map(|(counter, name)| (counter, name, self.unsaved(counter)))
+    }
+
+    /// The store added `sent` and answered its total. A total too small for
+    /// what it had before means that it lost its data: the difference is
+    /// sent again next time.
+    pub fn saved(&self, counter: Counter, sent: u64, total: u64) {
+        let place = counter as usize;
+        let before = self.kept[place].swap(total, Ordering::Relaxed);
+        let lost = (before + sent).saturating_sub(total);
+        self.slots[place].fetch_add(lost, Ordering::Relaxed);
+        self.slots[place].fetch_sub(sent, Ordering::Relaxed);
+    }
+
+    /// When the totals began, in seconds since 1970.
+    pub fn began(&self, since: u64) {
+        self.since.store(since, Ordering::Relaxed);
+    }
+
+    #[must_use]
+    pub fn since(&self) -> u64 {
+        self.since.load(Ordering::Relaxed)
     }
 
     /// `/stats.json`: the totals, the repository and the last hour.
@@ -108,7 +142,11 @@ impl Counters {
             json.extend([",\"", name, "\":", &self.get(counter).to_string()]);
         }
         let repository = serde_json::Value::from(repository);
-        let _ = write!(json, ",\"repository\":{repository},\"minutes\":{minutes}}}");
+        let since = self.since();
+        let _ = write!(
+            json,
+            ",\"since\":{since},\"repository\":{repository},\"minutes\":{minutes}}}"
+        );
         json
     }
 }

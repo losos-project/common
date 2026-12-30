@@ -9,6 +9,7 @@ use ghcr_cache_core::{Artifact, Config, Counter, Counters, Index, Minutes};
 use tokio::sync::Semaphore;
 
 use crate::{
+    clock::Clock,
     registry::{NarSource, Registry, Unavailable},
     turns::Turns,
     upstream::Upstream,
@@ -40,6 +41,8 @@ impl Cache {
     /// # Errors
     /// Returns the HTTP client's error when it cannot be set up.
     pub fn new(config: Config) -> reqwest::Result<Cache> {
+        let counters = Counters::new();
+        counters.began(Clock::now());
         Ok(Cache {
             registry: Registry::new(&config)?,
             upstream: Upstream::new(&config)?,
@@ -47,8 +50,8 @@ impl Cache {
             addresses: Mutex::new(Index::new(2_000)),
             turns: Turns::new(1024),
             lookups: Semaphore::new(config.max_lookups()),
-            counters: Counters::new(),
-            minutes: Mutex::new(Minutes::new()),
+            counters,
+            minutes: Mutex::new(Minutes::new(Clock::now())),
             started: Instant::now(),
             config,
         })
@@ -62,7 +65,7 @@ impl Cache {
     pub(crate) fn count(&self, counter: Counter) {
         self.counters.add(counter);
         if counter.is_about_a_path() {
-            self.minutes().add(self.now(), counter.is_failure());
+            self.minutes().add(Clock::now(), counter.is_failure());
         }
     }
 
@@ -80,12 +83,16 @@ impl Cache {
     pub(crate) fn stats_json(&self) -> String {
         let now = self.now();
         let published = self.index().count(Option::is_some);
-        let minutes = self.minutes().json(now);
+        let minutes = self.minutes().json(Clock::now());
         self.counters
             .json(now, published, self.config.repository(), &minutes)
     }
 
-    fn minutes(&self) -> MutexGuard<'_, Minutes> {
+    pub(crate) fn counters(&self) -> &Counters {
+        &self.counters
+    }
+
+    pub(crate) fn minutes(&self) -> MutexGuard<'_, Minutes> {
         self.minutes.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
