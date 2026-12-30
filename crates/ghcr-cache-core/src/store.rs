@@ -53,6 +53,30 @@ impl StoreAddress {
     }
 }
 
+/// A Postgres address, kept as it was given. The password stays out of
+/// every log.
+#[derive(Clone, PartialEq, Eq)]
+pub struct CopyAddress(String);
+
+impl CopyAddress {
+    /// None for empty text.
+    #[must_use]
+    pub fn new(address: String) -> Option<CopyAddress> {
+        (!address.is_empty()).then_some(CopyAddress(address))
+    }
+
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl Debug for CopyAddress {
+    fn fmt(&self, text: &mut Formatter<'_>) -> fmt::Result {
+        text.write_str("CopyAddress")
+    }
+}
+
 /// One answer of the store.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Reply {

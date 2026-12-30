@@ -6,7 +6,12 @@ use core::{
     fmt::{self, Display, Formatter},
 };
 
-use crate::{keep_alive::KeepAlive, registry::Repository, store::StoreAddress, values::Values};
+use crate::{
+    keep_alive::KeepAlive,
+    registry::Repository,
+    store::{CopyAddress, StoreAddress},
+    values::Values,
+};
 
 /// `LOSOS_GHCR_CACHE` is not set: there is no repository to serve.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -40,6 +45,7 @@ pub struct Config {
     upstream_url: String,
     keep_alive: KeepAlive,
     store: Option<StoreAddress>,
+    copy: Option<CopyAddress>,
 }
 
 impl Config {
@@ -80,6 +86,7 @@ impl Config {
                 &values.text("LOSOS_GHCR_CACHE_KEEPALIVE_HOURS", "0-24"),
             ),
             store: StoreAddress::parse(&values.text("LOSOS_GHCR_CACHE_STORE_URL", "")),
+            copy: CopyAddress::new(values.text("LOSOS_GHCR_CACHE_POSTGRES_URL", "")),
         })
     }
 
@@ -139,6 +146,12 @@ impl Config {
     #[must_use]
     pub fn store(&self) -> Option<&StoreAddress> {
         self.store.as_ref()
+    }
+
+    /// The Postgres that has a copy of the totals, if any.
+    #[must_use]
+    pub fn copy(&self) -> Option<&CopyAddress> {
+        self.copy.as_ref()
     }
 
     /// Seconds one registry request may wait to connect or for bytes.

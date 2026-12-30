@@ -25,10 +25,11 @@ async fn main() -> io::Result<()> {
     let page = Page::read(config.page_dir())?;
     KeepAwake::new(&config).map_err(io::Error::other)?.start();
     let cache = Data::new(Cache::new(config).map_err(io::Error::other)?);
-    let keeper = Data::new(Keeper::new(cache.clone()));
+    let keeper = Data::new(Keeper::new(cache.clone())?);
     keeper.save().await;
     Keeper::start(keeper.clone());
     Server::run(listener, cache, Data::new(page))?.await?;
     keeper.save().await;
+    keeper.copy(true).await;
     Ok(())
 }
