@@ -17,7 +17,7 @@ fn totals_count_requests_and_not_registry_lookups() {
         r#""narinfo_hit":2"#,
         r#""narinfo_miss":1"#,
         r#""pull_ok":1"#,
-        r#""pull_refused":1,"since":0,"repository":"ghcr.io/a\"b","minutes":[[3,0]]}"#,
+        r#""pull_refused":1,"nar_from_bucket":0,"since":0,"repository":"ghcr.io/a\"b","minutes":[[3,0]]}"#,
     ] {
         assert!(json.contains(part), "{part} in {json}");
     }

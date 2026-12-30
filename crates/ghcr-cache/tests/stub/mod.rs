@@ -1,5 +1,6 @@
 //! A registry with one artifact that behaves like GHCR.
 
+mod bucket;
 mod built_page;
 mod proxy;
 mod store;
@@ -8,6 +9,7 @@ use std::{net::TcpListener, thread};
 
 use actix_web::{App, HttpRequest, HttpResponse, HttpServer, http::header, rt, web};
 
+pub(crate) use bucket::StubBucket;
 pub(crate) use proxy::Proxy;
 pub(crate) use store::StubStore;
 
@@ -48,6 +50,11 @@ impl Stub {
         format!("sha256:{}", digit.repeat(64))
     }
 
+    /// The hash of [`Stub::nar`], as the registry has it.
+    pub(crate) fn nar_digest() -> String {
+        "sha256:56cc5b2e4b76d0cfe485d481d940517bfd4ad800eb76d2541ee7b5e13e8b341c".to_string()
+    }
+
     fn manifest() -> String {
         format!(
             r#"{{"schemaVersion":2,"layers":[
@@ -55,7 +62,7 @@ impl Stub {
               {{"digest":"{}","size":16,"annotations":{{"org.opencontainers.image.title":"{}"}}}}]}}"#,
             Self::digest("1"),
             Self::hash(),
-            Self::digest("2"),
+            Self::nar_digest(),
             Self::nar_name()
         )
     }
@@ -105,7 +112,7 @@ impl Stub {
             blob if blob == format!("/blobs/{}", Self::digest("1")) => HttpResponse::Ok().body(
                 format!("StorePath: /nix/store/x\nURL: nar/{}\n", Self::nar_name()),
             ),
-            blob if blob == format!("/blobs/{}", Self::digest("2")) => Self::storage(&host),
+            blob if blob == format!("/blobs/{}", Self::nar_digest()) => Self::storage(&host),
             _ => HttpResponse::NotFound().finish(),
         }
     }
@@ -114,10 +121,10 @@ impl Stub {
         std::future::ready(Self::registry(&request)).await
     }
 
-    /// Storage of its own, as GHCR keeps blobs.
+    /// Storage of its own, as GHCR keeps blobs, behind a link that ends.
     fn storage(host: &str) -> HttpResponse {
         let port = host.rsplit(':').next().unwrap_or_default();
-        let address = format!("http://localhost:{port}/storage/nar");
+        let address = format!("http://localhost:{port}/storage/nar?se=2100-01-01T00:00:00Z");
         HttpResponse::TemporaryRedirect()
             .insert_header((header::LOCATION, address))
             .finish()

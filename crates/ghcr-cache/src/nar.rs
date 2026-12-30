@@ -3,6 +3,7 @@
 use std::{
     convert::Infallible,
     pin::Pin,
+    sync::Arc,
     task::{Context, Poll},
 };
 
@@ -10,9 +11,10 @@ use actix_web::{
     HttpResponse,
     body::{BodySize, MessageBody, SizedStream},
     http::header,
-    web::Bytes,
+    rt,
+    web::{Bytes, Data},
 };
-use ghcr_cache_core::Counter;
+use ghcr_cache_core::{Artifact, Counter};
 
 use crate::{
     cache::{AskAgain, Cache},
@@ -66,6 +68,27 @@ impl<'request> NarRequest<'request> {
         response
     }
 
+    /// Nix asks for the NAR right after its narinfo, so its link is fetched
+    /// in the meantime.
+    pub(crate) fn fetch_ahead(cache: &Data<Cache>, hash: &str, nar: &Arc<Artifact>) {
+        if !cache.config().redirect_nars() || cache.links().find(hash).is_some() {
+            return;
+        }
+        let (cache, hash, nar) = (cache.clone(), hash.to_string(), nar.clone());
+        rt::spawn(async move {
+            let _place = cache.links().ahead().acquire().await;
+            let _ = cache.nar(&hash, &nar).await;
+        });
+    }
+
+    /// A link is signed for a few minutes, so nobody may keep it.
+    fn redirect(link: String) -> HttpResponse {
+        HttpResponse::Found()
+            .insert_header((header::LOCATION, link))
+            .insert_header((header::CACHE_CONTROL, "no-store"))
+            .finish()
+    }
+
     async fn found(&self, cache: &Cache) -> Result<Option<HttpResponse>, AskAgain> {
         let Some(artifact) = cache.artifact(self.hash).await? else {
             return Ok(None);
@@ -81,14 +104,16 @@ impl<'request> NarRequest<'request> {
                     .body(Withheld { size }),
             ));
         }
+        let link = cache.links().find(self.hash);
+        let from_bucket = cache
+            .shelf()
+            .and_then(|shelf| shelf.asked(self.hash, &artifact, link.is_none()));
+        if let Some(link) = from_bucket {
+            cache.count(Counter::NarFromBucket);
+            return Ok(Some(Self::redirect(link)));
+        }
         Ok(match cache.nar(self.hash, &artifact).await? {
-            // The address is signed for a few minutes, so nobody may keep it.
-            NarSource::Storage(address) => Some(
-                HttpResponse::Found()
-                    .insert_header((header::LOCATION, address))
-                    .insert_header((header::CACHE_CONTROL, "no-store"))
-                    .finish(),
-            ),
+            NarSource::Storage(link) => Some(Self::redirect(link)),
             NarSource::Stream(answer) => Some(
                 HttpResponse::Ok()
                     .content_type("application/x-nix-nar")
