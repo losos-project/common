@@ -24,6 +24,8 @@ concurrency:
 jobs:
   # Build job
   build:
+    # A repository made from this one as a template has nothing to publish here.
+    if: github.repository == 'losos-project/common'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
