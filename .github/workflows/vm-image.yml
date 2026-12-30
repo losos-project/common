@@ -54,23 +54,25 @@ jobs:
           set -euo pipefail
           work=$(mktemp -d)
           trap 'chmod -R u+w "$work" 2>/dev/null || true; rm -rf "$work"' EXIT
-          tar -xf result -C "$work"
-          found=""
-          for layer in "$work"/*/layer.tar "$work"/*.tar; do
+          # The image's folders are read-only, so what the test writes goes
+          # beside them.
+          mkdir "$work/image"
+          tar -xf result -C "$work/image"
+          disk="$work/disk.qcow2"
+          for layer in "$work"/image/*/layer.tar "$work"/image/*.tar; do
             [ -f "$layer" ] || continue
             entries=$(tar -tf "$layer")
             # Not through a pipe: grep stops at the first match, and pipefail
             # would report the cut-off list as "not found".
             entry=$(grep -Em 1 '^(\./)?disk/losos-vm\.qcow2$' <<<"$entries" || true)
             if [ -n "$entry" ]; then
-              tar -xf "$layer" -C "$work" "$entry"
-              found="$work/$entry"
+              tar -xOf "$layer" "$entry" > "$disk"
               break
             fi
           done
-          test -s "$found"
+          test -s "$disk"
           tools=(nix shell --inputs-from . nixpkgs#qemu-utils nixpkgs#jq --command)
-          "${tools[@]}" qemu-img info --output=json "$found" | tee "$work/info.json"
+          "${tools[@]}" qemu-img info --output=json "$disk" | tee "$work/info.json"
           "${tools[@]}" jq -e '.format == "qcow2" and ."backing-filename" == null' "$work/info.json"
       - name: Load image
         if: github.event_name != 'pull_request'
