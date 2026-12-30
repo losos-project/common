@@ -38,7 +38,8 @@
         echo "$1"
         echo "$1" > /dev/console 2>/dev/null || true
       }
-      # No sed in the systemd initrd; bash does the parsing.
+      # No sed in the systemd initrd; bash does the parsing. This unit's PATH
+      # holds coreutils alone, so systemctl goes by its path.
       expected=
       for word in $(cat /proc/cmdline); do
         case "$word" in
@@ -53,7 +54,7 @@
         say "LosOS: THE MEDIUM HAS BEEN ALTERED: its system image does not match the hash"
         say "LosOS: in the signed loader (expected $expected, found $actual). Refusing to start it."
         sleep 5
-        systemctl --no-block poweroff
+        /bin/systemctl --no-block poweroff
         exit 1
       fi
       say "LosOS: the medium's system image matches the signed hash"
