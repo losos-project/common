@@ -28,6 +28,19 @@ impl Artifact {
         })
     }
 
+    /// An artifact as a list kept it: `narinfo` as it was served, and where
+    /// its NAR lies. None when they cannot be that.
+    #[must_use]
+    pub fn from_list(narinfo: String, nar_digest: String, nar_size: u64) -> Option<Artifact> {
+        let nar_name = NarInfo::parse(&narinfo)?.nar_name().to_string();
+        Manifest::is_digest(&nar_digest).then_some(Artifact {
+            narinfo,
+            nar_name,
+            nar_digest,
+            nar_size,
+        })
+    }
+
     /// The narinfo as served, its `URL:` in this cache's layout.
     #[must_use]
     pub fn narinfo(&self) -> &str {

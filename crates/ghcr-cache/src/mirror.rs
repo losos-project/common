@@ -4,13 +4,10 @@
 use std::{io, time::Duration};
 
 use ghcr_cache_core::{Counter, Counters};
-use rustls::ClientConfig;
-use rustls_platform_verifier::ConfigVerifierExt;
 use tokio::{sync::Mutex, time};
-use tokio_postgres::{Client, Config};
-use tokio_postgres_rustls::MakeRustlsConnect;
+use tokio_postgres::Client;
 
-use crate::{cache::Cache, clock::Clock};
+use crate::{cache::Cache, clock::Clock, postgres::Postgres};
 
 /// What the copy is known to have.
 #[derive(Default)]
@@ -25,8 +22,7 @@ struct Copied {
 /// Written once an hour: a hosted Postgres that sleeps when nobody asks is
 /// billed for the time it is awake.
 pub(crate) struct Mirror {
-    address: Config,
-    tls: MakeRustlsConnect,
+    postgres: Postgres,
     copied: Mutex<Copied>,
 }
 
@@ -36,10 +32,8 @@ impl Mirror {
         let Some(address) = cache.config().copy() else {
             return Ok(None);
         };
-        let tls = ClientConfig::with_platform_verifier().map_err(io::Error::other)?;
         Ok(Some(Mirror {
-            address: address.as_str().parse().map_err(io::Error::other)?,
-            tls: MakeRustlsConnect::new(tls),
+            postgres: Postgres::new(address)?,
             copied: Mutex::new(Copied::default()),
         }))
     }
@@ -80,16 +74,10 @@ impl Mirror {
     }
 
     async fn connect(&self) -> Result<Client, tokio_postgres::Error> {
-        let (client, connection) = self.address.connect(self.tls.clone()).await?;
-        actix_web::rt::spawn(connection);
-        client
-            .batch_execute(
-                "CREATE TABLE IF NOT EXISTS losos_ghcr_cache_totals (
-                    repository text, name text, value bigint NOT NULL,
-                    PRIMARY KEY (repository, name))",
-            )
-            .await?;
-        Ok(client)
+        let table = "losos_ghcr_cache_totals (
+            repository text, name text, value bigint NOT NULL,
+            PRIMARY KEY (repository, name))";
+        self.postgres.connect(table).await
     }
 
     fn rows(counters: &Counters) -> Vec<(&'static str, i64)> {
