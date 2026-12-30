@@ -8,19 +8,39 @@ use std::path::PathBuf;
 #[derive(Clone, Debug)]
 pub struct Root {
     base: PathBuf,
+    copies: Option<String>,
 }
 
 impl Root {
     /// A tree rooted at `base`.
     #[must_use]
     pub fn new(base: impl Into<PathBuf>) -> Self {
-        Self { base: base.into() }
+        Self {
+            base: base.into(),
+            copies: None,
+        }
     }
 
     /// The running machine, rooted at `/`.
     #[must_use]
     pub fn live() -> Self {
         Self::new("/")
+    }
+
+    /// Read a sysctl this process may not from its copy in `folder`.
+    ///
+    /// Some, such as `net.core.bpf_jit_harden`, take a capability that a
+    /// sandboxed service gives up. What starts it leaves the value in a file
+    /// named after the knob. `folder` is rooted like every other path.
+    #[must_use]
+    pub fn with_copies(mut self, folder: impl Into<String>) -> Self {
+        self.copies = Some(folder.into());
+        self
+    }
+
+    /// The copy left of a sysctl, written with dots.
+    pub(crate) fn copy(&self, knob: &str) -> Option<String> {
+        self.read(&format!("{}/{knob}", self.copies.as_ref()?))
     }
 
     /// Resolve an absolute system path against this root.
