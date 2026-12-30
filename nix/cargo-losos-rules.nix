@@ -15,6 +15,10 @@ rustPlatform.buildRustPackage {
     ];
   };
   cargoLock.lockFile = ../Cargo.lock;
+  # Cargo writes a cache to its home. In CI, where builds run as root with no
+  # sandbox, that would leave /homeless-shelter behind, and Nix then refuses
+  # the next build.
+  preBuild = "export HOME=$TMPDIR";
   cargoBuildFlags = [
     "-p"
     "cargo-losos-rules"
