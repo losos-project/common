@@ -1,0 +1,35 @@
+{
+  "crates/mdx/src/figures/chart_data.rs": {
+    "open-field": 5
+  },
+  "crates/mdx/src/figures/chart_marks.rs": {
+    "open-field": 2
+  },
+  "crates/mdx/src/figures/mod.rs": {
+    "open-field": 5
+  },
+  "crates/mdx/src/notes/convert.rs": {
+    "open-field": 8
+  },
+  "crates/mdx/src/notes/link.rs": {
+    "open-field": 3
+  },
+  "crates/mdx/src/outcome.rs": {
+    "open-field": 11
+  },
+  "crates/mdx/src/page/place.rs": {
+    "open-field": 2
+  },
+  "crates/mdx/src/page/spec.rs": {
+    "open-field": 10
+  },
+  "crates/mdx/src/parsed.rs": {
+    "open-field": 12
+  },
+  "crates/mdx/src/render/mod.rs": {
+    "open-field": 6
+  },
+  "crates/mdx/src/render/tracker_keys.rs": {
+    "open-field": 3
+  }
+}

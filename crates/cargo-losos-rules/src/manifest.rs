@@ -1,5 +1,6 @@
 //! Rule 6: every member takes the workspace's lints and sets none of its
-//! own. Read from the manifest's text, a table header per line.
+//! own, and the workspace leaves Clippy's to `--clippy`. Read from the
+//! manifest's text, a table header per line.
 
 use crate::rule::{Finding, Rule};
 
@@ -20,6 +21,21 @@ impl ManifestCheck {
             .split_whitespace()
             .collect();
         compact == "workspace=true"
+    }
+
+    /// Checks the workspace's own manifest: a table of Clippy lints there
+    /// would be a second copy of the ones in `clippy.rs`.
+    pub(crate) fn check_root(text: &str) -> Vec<Finding> {
+        text.lines()
+            .filter_map(Self::header)
+            .filter(|header| header.starts_with("workspace.lints.clippy"))
+            .map(|header| {
+                Finding::new(
+                    Rule::LocalLints,
+                    format!("own table [{header}]; `cargo losos-rules --clippy` holds these"),
+                )
+            })
+            .collect()
     }
 
     pub(crate) fn check(text: &str) -> Vec<Finding> {

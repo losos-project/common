@@ -1,0 +1,11 @@
+{
+  "crates/redact/src/found.rs": {
+    "open-field": 2
+  },
+  "crates/redact/src/random.rs": {
+    "open-field": 1
+  },
+  "crates/redact/src/rule.rs": {
+    "open-field": 3
+  }
+}

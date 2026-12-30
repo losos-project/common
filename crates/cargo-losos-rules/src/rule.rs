@@ -1,8 +1,8 @@
 //! The rules `cargo losos-rules` enforces, by the names the baseline and
 //! the report use.
 
-/// One code rule. The first four are ratcheted by the baseline; the rest
-/// must hold in every file now.
+/// One code rule. Old findings of the baselined ones may stay, counted;
+/// the rest must hold in every file now.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Rule {
     FreeFunction,
@@ -12,6 +12,9 @@ pub(crate) enum Rule {
     AllowAttribute,
     UnsafeCode,
     LocalLints,
+    NoStd,
+    InlineTest,
+    OpenField,
 }
 
 /// The numbers the rules are written in.
@@ -26,7 +29,7 @@ impl Limit {
 }
 
 impl Rule {
-    pub(crate) fn all() -> [Rule; 7] {
+    pub(crate) fn all() -> [Rule; 10] {
         [
             Rule::FreeFunction,
             Rule::Constant,
@@ -35,6 +38,9 @@ impl Rule {
             Rule::AllowAttribute,
             Rule::UnsafeCode,
             Rule::LocalLints,
+            Rule::NoStd,
+            Rule::InlineTest,
+            Rule::OpenField,
         ]
     }
 
@@ -47,6 +53,9 @@ impl Rule {
             Rule::AllowAttribute => "allow-attribute",
             Rule::UnsafeCode => "unsafe-code",
             Rule::LocalLints => "local-lints",
+            Rule::NoStd => "no-std",
+            Rule::InlineTest => "inline-test",
+            Rule::OpenField => "open-field",
         }
     }
 
@@ -55,7 +64,20 @@ impl Rule {
         matches!(
             self,
             Rule::FreeFunction | Rule::Constant | Rule::LongDocComment | Rule::ShortName
-        )
+        ) || self.is_debt()
+    }
+
+    /// Whether the old findings are kept per crate in nix/rule-debt/cargo,
+    /// where they may follow code that moves to another file.
+    pub(crate) fn is_debt(self) -> bool {
+        matches!(self, Rule::InlineTest | Rule::OpenField)
+    }
+
+    /// Whether `name` is a rule kept per crate.
+    pub(crate) fn names_debt(name: &str) -> bool {
+        Rule::all()
+            .into_iter()
+            .any(|rule| rule.is_debt() && rule.name() == name)
     }
 
     pub(crate) fn explain(self) -> &'static str {
@@ -67,8 +89,12 @@ impl Rule {
             Rule::AllowAttribute => "no allow or expect attribute; fix the warning",
             Rule::UnsafeCode => "no unsafe code",
             Rule::LocalLints => {
-                "the crate takes `[lints] workspace = true` and no lint table of its own"
+                "the crate takes `[lints] workspace = true` and no lint table of its own, \
+                 and Clippy's lints are in no manifest"
             }
+            Rule::NoStd => "a crate is no_std, or its Cargo.toml says why it needs std",
+            Rule::InlineTest => "tests live in their own files, behind `#[cfg(test)] mod name;`",
+            Rule::OpenField => "struct fields are private; other code goes through methods",
         }
     }
 }
@@ -76,8 +102,8 @@ impl Rule {
 /// A rule broken once, with what broke it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Finding {
-    pub(crate) rule: Rule,
-    pub(crate) what: String,
+    rule: Rule,
+    what: String,
 }
 
 impl Finding {
@@ -86,5 +112,13 @@ impl Finding {
             rule,
             what: what.into(),
         }
+    }
+
+    pub(crate) fn rule(&self) -> Rule {
+        self.rule
+    }
+
+    pub(crate) fn what(&self) -> &str {
+        &self.what
     }
 }

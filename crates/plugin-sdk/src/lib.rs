@@ -24,7 +24,7 @@
 
 #[doc(hidden)]
 pub mod bindings {
-    wit_bindgen::generate!({
+    losos_wit_bindgen::generate!({
         world: "plugin",
         path: "wit",
         pub_export_macro: true,

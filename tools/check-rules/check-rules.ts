@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 // check-rules: the code rules Bun cannot check on its own, for TypeScript.
-// Rust has its own gate, cargo losos-rules (tools/cargo-losos-rules).
+// Rust has its own gate, cargo losos-rules (crates/cargo-losos-rules).
 //
 //   bun tools/check-rules/check-rules.ts [--config PATH] [ROOT | FILE...]
 //   bun tools/check-rules/check-rules.ts --config PATH --update
