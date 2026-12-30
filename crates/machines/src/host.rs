@@ -1,16 +1,20 @@
 //! Every machine on this computer, and what can be done with them.
 
-use std::net::IpAddr;
+mod acting;
 
-use losos_libvirt::{AddressSource, Affect, Connection, Domain, ErrorCode};
+use std::{collections::BTreeSet, io::ErrorKind, sync::OnceLock};
 
-use crate::{Error, Machine, Record, Result};
+use losos_libvirt::{Connection, Domain, ErrorCode};
+
+use crate::{Error, Keeper, Kept, Machine, Record, Result};
 
 /// Every machine on this computer.
 #[derive(Debug)]
 pub struct Machines {
-    libvirt: Connection,
+    libvirt: Option<Connection>,
     record: Record,
+    kept: Kept,
+    keeper: OnceLock<Keeper>,
 }
 
 impl Machines {
@@ -19,7 +23,7 @@ impl Machines {
     /// # Errors
     /// libvirt does not answer.
     pub fn look() -> Result<Machines> {
-        Ok(Machines::with(Connection::open(true)?, Record::default()))
+        Machines::of(true)
     }
 
     /// To start, stop and change them too, which libvirt lets root and
@@ -28,13 +32,29 @@ impl Machines {
     /// # Errors
     /// libvirt does not answer, or refuses.
     pub fn manage() -> Result<Machines> {
-        Ok(Machines::with(Connection::open(false)?, Record::default()))
+        Machines::of(false)
     }
 
-    /// The machines of this connection and these records.
+    fn of(read_only: bool) -> Result<Machines> {
+        let libvirt = match Connection::open(read_only) {
+            // systemd makes its socket as the computer starts, whether the
+            // daemon runs or not: without one, libvirt is not installed.
+            Err(losos_libvirt::Error::Io(error)) if error.kind() == ErrorKind::NotFound => None,
+            open => Some(open?),
+        };
+        Ok(Machines::with(libvirt, Record::default(), Kept::default()))
+    }
+
+    /// The machines of this connection, where there is a libvirt, and of
+    /// these records and definitions.
     #[must_use]
-    pub fn with(libvirt: Connection, record: Record) -> Machines {
-        Machines { libvirt, record }
+    pub fn with(libvirt: Option<Connection>, record: Record, kept: Kept) -> Machines {
+        Machines {
+            libvirt,
+            record,
+            kept,
+            keeper: OnceLock::new(),
+        }
     }
 
     /// The running machine at vsock address `cid`: the one a connection came
@@ -70,7 +90,7 @@ impl Machines {
     /// What runs them cannot be asked.
     pub fn definitions(&self) -> Result<Vec<String>> {
         let mut definitions = self.record.definitions()?;
-        for domain in self.libvirt.list_all_domains()? {
+        for domain in self.domains()? {
             if domain.id >= 0 {
                 definitions.extend(self.definition(&domain)?);
             }
@@ -83,16 +103,40 @@ impl Machines {
     /// # Errors
     /// What runs them cannot be asked, or a definition is not readable.
     pub fn all(&self) -> Result<Vec<Machine>> {
-        let mut machines = Vec::new();
-        for definition in self.record.definitions()? {
-            machines.push(Machine::read(&definition, true)?);
+        self.listed()?
+            .iter()
+            .map(|(definition, running)| Machine::read(definition, *running))
+            .collect()
+    }
+
+    /// The definition of every machine there is, and whether it runs, for what
+    /// [`Machine`] does not say of them. The keeper's own go before libvirt's
+    /// of the same name, which are what it took over.
+    ///
+    /// # Errors
+    /// What runs them cannot be asked.
+    pub fn listed(&self) -> Result<Vec<(String, bool)>> {
+        let mut listed = Vec::new();
+        let mut known = BTreeSet::new();
+        for (name, definition) in self.record.named()? {
+            known.insert(name);
+            listed.push((definition, true));
         }
-        for domain in self.libvirt.list_all_domains()? {
-            if let Some(definition) = self.definition(&domain)? {
-                machines.push(Machine::read(&definition, domain.id >= 0)?);
+        for name in self.kept.names()? {
+            if known.insert(name.clone())
+                && let Some(definition) = self.kept.definition(&name)?
+            {
+                listed.push((definition, false));
             }
         }
-        Ok(machines)
+        for domain in self.domains()? {
+            if !known.contains(&domain.name)
+                && let Some(definition) = self.definition(&domain)?
+            {
+                listed.push((definition, domain.id >= 0));
+            }
+        }
+        Ok(listed)
     }
 
     /// The machine called `name`, if there is one.
@@ -104,81 +148,19 @@ impl Machines {
         Ok(self.all()?.into_iter().find(|machine| machine.name == name))
     }
 
-    /// Starts libvirt's machine `name`. One that runs already is left alone.
-    ///
-    /// # Errors
-    /// There is no such machine, or libvirt could not start it.
-    pub fn start(&self, name: &str) -> Result<()> {
-        let domain = self.domain(name)?;
-        if domain.id >= 0 {
-            return Ok(());
-        }
-        Ok(self.libvirt.domain_create(&domain)?)
-    }
-
-    /// Starts a machine that libvirt forgets once it stops.
-    ///
-    /// # Errors
-    /// libvirt could not start it.
-    pub fn start_once(&self, definition: &str) -> Result<()> {
-        self.libvirt.domain_create_xml(definition, &[])?;
-        Ok(())
-    }
-
-    /// Stops libvirt's machine `name` at once, without asking it.
-    ///
-    /// # Errors
-    /// There is no such machine, or libvirt could not stop it.
-    pub fn stop_now(&self, name: &str) -> Result<()> {
-        Ok(self.libvirt.domain_destroy(&self.domain(name)?)?)
-    }
-
-    /// Plugs `device`, as libvirt's XML describes one, into the running
-    /// machine `name`.
-    ///
-    /// # Errors
-    /// There is no such machine, or libvirt could not.
-    pub fn plug(&self, name: &str, device: &str) -> Result<()> {
-        let domain = self.domain(name)?;
-        Ok(self.libvirt.attach_device(&domain, device, Affect::Live)?)
-    }
-
-    /// Unplugs it again. One that is gone already is no failure.
-    ///
-    /// # Errors
-    /// There is no such machine, or libvirt could not.
-    pub fn unplug(&self, name: &str, device: &str) -> Result<()> {
-        let domain = self.domain(name)?;
-        match self.libvirt.detach_device(&domain, device, Affect::Live) {
-            Err(error) if error.is(ErrorCode::DeviceMissing) => Ok(()),
-            done => Ok(done?),
-        }
-    }
-
-    /// The addresses libvirt's DHCP gave the machine `name`.
-    ///
-    /// # Errors
-    /// There is no such machine, or libvirt does not say.
-    pub fn addresses(&self, name: &str) -> Result<Vec<IpAddr>> {
-        let domain = self.domain(name)?;
-        Ok(self
-            .libvirt
-            .domain_addresses(&domain, AddressSource::Lease)?)
-    }
-
-    fn domain(&self, name: &str) -> Result<Domain> {
-        self.libvirt.lookup_domain_by_name(name).map_err(|error| {
-            if error.is(ErrorCode::NoDomain) {
-                Error::NoMachine(name.to_owned())
-            } else {
-                Error::Libvirt(error)
-            }
+    fn domains(&self) -> Result<Vec<Domain>> {
+        Ok(match &self.libvirt {
+            Some(libvirt) => libvirt.list_all_domains()?,
+            None => Vec::new(),
         })
     }
 
     /// The definition of `domain`, unless libvirt has forgotten it since.
     fn definition(&self, domain: &Domain) -> Result<Option<String>> {
-        match self.libvirt.domain_xml(domain) {
+        let Some(libvirt) = &self.libvirt else {
+            return Ok(None);
+        };
+        match libvirt.domain_xml(domain) {
             Err(error) if error.is(ErrorCode::NoDomain) => Ok(None),
             definition => Ok(Some(definition?)),
         }

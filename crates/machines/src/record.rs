@@ -38,23 +38,32 @@ impl Record {
     /// # Errors
     /// The folder or a record in it is not readable.
     pub fn definitions(&self) -> Result<Vec<String>> {
+        let named = self.named()?.into_iter();
+        Ok(named.map(|(_, definition)| definition).collect())
+    }
+
+    /// The same, with each machine's name.
+    pub(crate) fn named(&self) -> Result<Vec<(String, String)>> {
         let entries = match fs::read_dir(&self.folder) {
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
             entries => entries.map_err(Error::Records)?,
         };
-        let mut definitions = Vec::new();
+        let mut named = Vec::new();
         for entry in entries {
             let path = entry.map_err(Error::Records)?.path();
             if path.extension().is_none_or(|extension| extension != "xml") {
                 continue;
             }
             match fs::read_to_string(&path) {
-                Ok(definition) => definitions.push(definition),
+                Ok(definition) => {
+                    let name = path.file_stem().unwrap_or_default();
+                    named.push((name.to_string_lossy().into_owned(), definition));
+                }
                 // Its machine ended since the folder was listed.
                 Err(error) if error.kind() == io::ErrorKind::NotFound => {}
                 Err(error) => return Err(Error::Records(error)),
             }
         }
-        Ok(definitions)
+        Ok(named)
     }
 }
