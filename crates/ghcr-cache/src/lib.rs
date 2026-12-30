@@ -1,6 +1,7 @@
 //! The server half: HTTP on both sides, the clock and the listening socket.
 
 pub mod cache;
+mod keep_awake;
 mod nar;
 mod page;
 mod registry;
@@ -9,5 +10,6 @@ mod turns;
 mod upstream;
 
 pub use cache::Cache;
+pub use keep_awake::KeepAwake;
 pub use page::Page;
 pub use server::Server;
