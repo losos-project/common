@@ -49,8 +49,8 @@ network and no filesystem.
 
 ```sh
 cargo test -p losos-sheets-core
-cargo clippy -p losos-sheets-core --all-targets -- -D warnings
-cargo clippy -p losos-sheets-core --features wasm --target wasm32-unknown-unknown -- -D warnings
+cargo losos-rules --clippy -p losos-sheets-core --all-targets
+cargo losos-rules --clippy -p losos-sheets-core --features wasm --target wasm32-unknown-unknown
 ```
 
 `nix flake check` runs all three. The browser package is the crate built

@@ -2,7 +2,12 @@
 
 mod args;
 mod baseline;
+mod clippy;
+mod debt;
 mod docs;
+mod fields;
+mod inline_tests;
 mod manifest;
+mod no_std;
 mod syntax;
 mod test_code;

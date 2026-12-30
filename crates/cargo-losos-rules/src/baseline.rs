@@ -8,7 +8,9 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 
+use crate::debt::Debt;
 use crate::rule::Rule;
+use crate::workspace::Workspace;
 
 /// Counts per rule name, for one file.
 pub(crate) type Counts = BTreeMap<String, usize>;
@@ -17,9 +19,13 @@ pub(crate) type Counts = BTreeMap<String, usize>;
 #[derive(Debug, Default, Deserialize, Serialize)]
 pub(crate) struct Baseline {
     #[serde(default)]
-    pub(crate) exclude: Vec<String>,
-    #[serde(default)]
-    pub(crate) baseline: BTreeMap<String, Counts>,
+    exclude: Vec<String>,
+    /// The rules this tree does not hold everywhere yet, of those that keep
+    /// no old findings otherwise.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    adopting: Vec<String>,
+    #[serde(default, rename = "baseline")]
+    recorded: BTreeMap<String, Counts>,
 }
 
 /// How a file's count of one rule compares with the baseline.
@@ -36,34 +42,87 @@ pub(crate) enum Verdict {
 }
 
 impl Baseline {
+    pub(crate) fn exclude(&self) -> &[String] {
+        &self.exclude
+    }
+
+    pub(crate) fn recorded(&self) -> &BTreeMap<String, Counts> {
+        &self.recorded
+    }
+
     pub(crate) fn path(root: &Path) -> PathBuf {
         root.join("nix").join("cargo-rules.json")
     }
 
-    /// The first baseline: nothing recorded, generated code left out.
+    /// The first baseline: nothing recorded, and every rule may be.
     pub(crate) fn fresh() -> Baseline {
+        let hard = Rule::all().into_iter().filter(|rule| !rule.is_baselined());
         Baseline {
-            exclude: vec!["backend/src/plugin/bindings.rs".to_owned()],
-            baseline: BTreeMap::new(),
+            adopting: hard.map(|rule| rule.name().to_owned()).collect(),
+            ..Baseline::default()
         }
+    }
+
+    /// Whether old findings of `rule` are counted here instead of failing.
+    pub(crate) fn counts(&self, rule: Rule) -> bool {
+        rule.is_baselined() || self.adopting.iter().any(|name| name == rule.name())
     }
 
     pub(crate) fn load(root: &Path) -> Result<Baseline> {
         let path = Self::path(root);
         let text = std::fs::read_to_string(&path)
             .with_context(|| format!("cannot read {}", path.display()))?;
-        serde_json::from_str(&text).with_context(|| format!("{} is not valid", path.display()))
+        let mut baseline: Baseline = serde_json::from_str(&text)
+            .with_context(|| format!("{} is not valid", path.display()))?;
+        for (file, counts) in Debt::load(root)? {
+            baseline.recorded.entry(file).or_default().extend(counts);
+        }
+        Ok(baseline)
     }
 
-    pub(crate) fn save(&self, root: &Path) -> Result<()> {
-        let path = Self::path(root);
-        let text = serde_json::to_string_pretty(self)? + "\n";
+    /// Writes both records: this file, and the debt of each crate. A rule
+    /// with nothing left to adopt must hold from then on.
+    pub(crate) fn save(&mut self, workspace: &Workspace) -> Result<()> {
+        let totals = self.totals();
+        self.adopting.retain(|name| totals.contains_key(name));
+        let mut own = Baseline {
+            exclude: self.exclude.clone(),
+            adopting: self.adopting.clone(),
+            recorded: BTreeMap::new(),
+        };
+        let mut debt = Debt::default();
+        for (file, counts) in &self.recorded {
+            for (rule, count) in counts {
+                let into = if Rule::names_debt(rule) {
+                    debt.counts_of(workspace, file)
+                } else {
+                    own.recorded.entry(file.clone()).or_default()
+                };
+                into.insert(rule.clone(), *count);
+            }
+        }
+        debt.save(workspace.workspace_root())?;
+        let path = Self::path(workspace.workspace_root());
+        let text = serde_json::to_string_pretty(&own)? + "\n";
         std::fs::write(&path, text).with_context(|| format!("cannot write {}", path.display()))
+    }
+
+    /// Takes in what a first run found: only the debt when the rest has
+    /// `started`, everything when it has not.
+    pub(crate) fn adopt(&mut self, found: &BTreeMap<String, Counts>, started: bool) {
+        for (file, counts) in found {
+            for (rule, count) in counts {
+                if !started || Rule::names_debt(rule) {
+                    let recorded = self.recorded.entry(file.clone()).or_default();
+                    recorded.insert(rule.clone(), *count);
+                }
+            }
+        }
     }
 
     /// Compares `now` findings of `rule` in `file` with the record.
     pub(crate) fn verdict(&self, file: &str, rule: Rule, now: usize) -> Verdict {
-        let Some(recorded) = self.baseline.get(file) else {
+        let Some(recorded) = self.recorded.get(file) else {
             return if now > 0 { Verdict::New } else { Verdict::Kept };
         };
         let was = recorded.get(rule.name()).copied().unwrap_or(0);
@@ -77,23 +136,23 @@ impl Baseline {
     /// Lowers every count to what `found` holds; a file missing from
     /// `found` counts nothing. Never raises a count or adds a file.
     pub(crate) fn lower(&mut self, found: &BTreeMap<String, Counts>) -> usize {
-        let before = self.baseline.len();
+        let before = self.recorded.len();
         let empty = Counts::new();
-        for (file, recorded) in &mut self.baseline {
+        for (file, recorded) in &mut self.recorded {
             let now = found.get(file).unwrap_or(&empty);
             for (rule, count) in recorded.iter_mut() {
                 *count = (*count).min(now.get(rule).copied().unwrap_or(0));
             }
             recorded.retain(|_, count| *count > 0);
         }
-        self.baseline.retain(|_, recorded| !recorded.is_empty());
-        before - self.baseline.len()
+        self.recorded.retain(|_, recorded| !recorded.is_empty());
+        before - self.recorded.len()
     }
 
     /// Total findings recorded per rule.
     pub(crate) fn totals(&self) -> Counts {
         let mut totals = Counts::new();
-        for recorded in self.baseline.values() {
+        for recorded in self.recorded.values() {
             for (rule, count) in recorded {
                 *totals.entry(rule.clone()).or_default() += count;
             }

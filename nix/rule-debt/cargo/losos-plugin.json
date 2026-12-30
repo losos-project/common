@@ -1,0 +1,23 @@
+{
+  "crates/plugin-sdk/src/caller.rs": {
+    "open-field": 7
+  },
+  "crates/plugin-sdk/src/exec.rs": {
+    "open-field": 3
+  },
+  "crates/plugin-sdk/src/fs.rs": {
+    "open-field": 3
+  },
+  "crates/plugin-sdk/src/http.rs": {
+    "open-field": 6
+  },
+  "crates/plugin-sdk/src/request.rs": {
+    "open-field": 8
+  },
+  "crates/plugin-sdk/src/response.rs": {
+    "open-field": 3
+  },
+  "crates/plugin-sdk/src/units.rs": {
+    "open-field": 5
+  }
+}
