@@ -1,8 +1,189 @@
+diff --git a/.github/workflows/android-app-trial.yml b/.github/workflows/android-app-trial.yml
+new file mode 100644
+index 00000000..e996b508
+--- /dev/null
++++ b/.github/workflows/android-app-trial.yml
+@@ -0,0 +1,160 @@
++# Opens Android apps in the virtual Pixel as LosOS opens them, to say in the
++# Store which work (docs/android-app-trial.md). app-trial.yml does the same for
++# Flathub's apps.
++#
++# The apps are other people's programs and run inside the Pixel. The jobs that
++# run them have no secret.
++name: android-app-trial
++
++on:
++  schedule:
++    - cron: "17 2 * * 0"
++  pull_request:
++    paths:
++      - .github/workflows/android-app-trial.yml
++      - tools/android-app-trial/**
++      - tools/android-pixel.sh
++  workflow_dispatch:
++    inputs:
++      count:
++        description: How many of the most downloaded apps to open
++        default: "100"
++        type: string
++
++permissions:
++  contents: read
++
++concurrency:
++  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
++  cancel-in-progress: true
++
++jobs:
++  kit:
++    runs-on: ubuntu-24.04
++    timeout-minutes: 30
++    outputs:
++      matrix: ${{ steps.plan.outputs.matrix }}
++    steps:
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++        with: { persist-credentials: false }
++      - name: Build the programs
++        run: tools/android-app-trial/build kit test
++      - name: Get the stores' lists
++        run: STATE_DIRECTORY=$PWD/kit/lists kit/losos-catalogues fetch fdroid izzy
++      # Google Play and AppGallery are not asked for apps in bulk: only what
++      # is named here is taken from them.
++      - id: plan
++        name: Pick the most downloaded apps and divide them
++        env:
++          COUNT: ${{ inputs.count || (github.event_name == 'pull_request' && '4' || '100') }}
++        run: |
++          fdroid=https://fdroid.gitlab.io/metrics/http02.fdroid.net
++          izzy=https://dlstats.izzyondroid.org/iod-stats-collector/stats/basic/monthly
++          mkdir -p counts/fdroid
++          for week in $(curl -sSf --retry 3 "$fdroid/index.json" | jq -r '.[:26][]'); do
++            printf 'url = %s/%s\noutput = counts/fdroid/%s\n' "$fdroid" "$week" "$week"
++          done > counts/weeks
++          curl -sSf --retry 3 --parallel --parallel-max 4 --config counts/weeks
++          curl -sSf --retry 3 "$izzy/$(date -d "$(date +%Y-%m-15) -1 month" +%Y-%m).json" -o counts/izzy.json
++          jobs=$(( (COUNT + 19) / 20 ))
++          matrix=$(kit/android-app-trial plan counts kit/lists "$COUNT" "$jobs" \
++            appgallery/C101459073 play/sk.slsp.georgego)
++          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
++      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
++        with:
++          name: kit
++          path: kit/
++          retention-days: 3
++
++  apps:
++    name: apps ${{ matrix.number }}
++    needs: kit
++    runs-on: ubuntu-24.04
++    timeout-minutes: 150
++    strategy:
++      fail-fast: false
++      # The organisation's other workflows need runners too.
++      max-parallel: 5
++      matrix: ${{ fromJSON(needs.kit.outputs.matrix) }}
++    env:
++      NIX_VERSION: "2.34.8"
++      NIX_INSTALLER_SHA256: "96c10e102c88809dd9ec0bee89200c4a51eae4c9f6d8698c26b16788d131e078"
++    steps:
++      - name: Free the disk
++        run: |
++          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
++            /usr/local/.ghcup /opt/hostedtoolcache /usr/share/swift
++          df -h /
++      - name: Install Nix
++        run: |
++          curl -sSfL --proto '=https' \
++            "https://releases.nixos.org/nix/nix-$NIX_VERSION/install" -o "$RUNNER_TEMP/install-nix"
++          echo "$NIX_INSTALLER_SHA256  $RUNNER_TEMP/install-nix" | sha256sum -c -
++          sh "$RUNNER_TEMP/install-nix" --daemon --yes --no-channel-add
++          echo "experimental-features = nix-command flakes" | sudo tee -a /etc/nix/nix.conf
++          sudo systemctl restart nix-daemon
++          echo "/nix/var/nix/profiles/default/bin" >> "$GITHUB_PATH"
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++        with: { persist-credentials: false }
++      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
++        with: { name: kit, path: kit }
++      # The same as for the job `android` in ci.yml, which says why.
++      - name: Give the runner's user what a person on the desktop has
++        run: |
++          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
++          sudo chmod 0666 /dev/kvm
++          sudo loginctl enable-linger "$USER"
++          for _ in $(seq 30); do
++            [ -S "/run/user/$(id -u)/bus" ] && break
++            sleep 1
++          done
++          echo "XDG_RUNTIME_DIR=/run/user/$(id -u)" >> "$GITHUB_ENV"
++          echo "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus" >> "$GITHUB_ENV"
++          sudo ln -sfn "$(nix build --no-link --print-out-paths --inputs-from . nixpkgs#mesa)" /run/opengl-driver
++      - name: Open the apps
++        env:
++          APPS: ${{ matrix.apps }}
++          LANG: sk_SK.UTF-8
++        run: |
++          read -ra apps <<< "$APPS"
++          chmod +x kit/android-app-trial kit/losos-catalogues
++          nix shell nixpkgs#xvfb nixpkgs#xdotool nixpkgs#imagemagick nixpkgs#jq nixpkgs#android-tools \
++            nixpkgs#openssl nixpkgs#sqlite nixpkgs#unzip \
++            --inputs-from . -c tools/android-app-trial/run kit "$RUNNER_TEMP/out" "${apps[@]}"
++      - if: ${{ !cancelled() }}
++        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
++        with:
++          name: apps-${{ matrix.number }}
++          path: ${{ runner.temp }}/out/
++          if-no-files-found: ignore
++          retention-days: 14
++
++  report:
++    needs: [kit, apps]
++    if: ${{ !cancelled() && needs.kit.result == 'success' }}
++    runs-on: ubuntu-24.04
++    timeout-minutes: 15
++    steps:
++      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
++        with: { name: kit, path: kit }
++      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
++        with:
++          pattern: apps-*
++          path: jobs
++      - name: Put the results together
++        run: |
++          mkdir results
++          find jobs -path '*/results/*.json' -exec cp {} results/ \;
++          chmod +x kit/android-app-trial
++          kit/android-app-trial report results report
++          cat report/report.md >> "$GITHUB_STEP_SUMMARY"
++      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
++        with:
++          name: report
++          path: report/
++          retention-days: 90
++      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
++        with:
++          name: store
++          path: report/apps.json
++          retention-days: 90
 diff --git a/Cargo.lock b/Cargo.lock
-index 314dbfa..e9f1625 100644
+index 314dbfaa..b9274320 100644
 --- a/Cargo.lock
 +++ b/Cargo.lock
-@@ -243,6 +243,23 @@ dependencies = [
+@@ -234,6 +234,14 @@ version = "0.2.22"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "57b212daf2e827b1ccdd778b7eb48ba433e58cb0e4f27b43cd6b7a608425a014"
+ 
++[[package]]
++name = "android-app-trial"
++version = "0.1.0"
++dependencies = [
++ "serde",
++ "serde_json",
++]
++
+ [[package]]
+ name = "android_system_properties"
+ version = "0.1.6"
+@@ -243,6 +251,23 @@ dependencies = [
   "libc",
  ]
  
@@ -26,7 +207,7 @@ index 314dbfa..e9f1625 100644
  [[package]]
  name = "anyhow"
  version = "1.0.105"
-@@ -2550,6 +2567,15 @@ dependencies = [
+@@ -2550,6 +2575,15 @@ dependencies = [
   "simdutf8",
  ]
  
@@ -42,7 +223,7 @@ index 314dbfa..e9f1625 100644
  [[package]]
  name = "endi"
  version = "1.1.1"
-@@ -3556,6 +3582,15 @@ dependencies = [
+@@ -3556,6 +3590,15 @@ dependencies = [
   "windows-registry",
  ]
  
@@ -58,7 +239,7 @@ index 314dbfa..e9f1625 100644
  [[package]]
  name = "group"
  version = "0.13.0"
-@@ -4655,6 +4690,21 @@ dependencies = [
+@@ -4655,6 +4698,21 @@ dependencies = [
   "vsock",
  ]
  
@@ -80,7 +261,7 @@ index 314dbfa..e9f1625 100644
  [[package]]
  name = "losos-edge-chain"
  version = "0.1.0"
-@@ -5448,6 +5498,12 @@ dependencies = [
+@@ -5448,6 +5506,12 @@ dependencies = [
   "memchr",
  ]
  
@@ -93,7 +274,7 @@ index 314dbfa..e9f1625 100644
  [[package]]
  name = "nom"
  version = "7.1.3"
-@@ -7721,6 +7777,23 @@ dependencies = [
+@@ -7721,6 +7785,23 @@ dependencies = [
   "serde_derive",
  ]
  
@@ -117,7 +298,7 @@ index 314dbfa..e9f1625 100644
  [[package]]
  name = "serde_bytes"
  version = "0.11.19"
-@@ -9047,6 +9120,7 @@ checksum = "cde93ff05758a36a851a398a772b0b79a82fbe3c186a46f2696baaeaf84c966b"
+@@ -9047,6 +9128,7 @@ checksum = "cde93ff05758a36a851a398a772b0b79a82fbe3c186a46f2696baaeaf84c966b"
  dependencies = [
   "base64 0.23.1",
   "cookie_store",
@@ -126,7 +307,7 @@ index 314dbfa..e9f1625 100644
   "percent-encoding",
   "rustls",
 diff --git a/Cargo.toml b/Cargo.toml
-index 77e9942..8da8a0d 100644
+index 77e9942a..27d08571 100644
 --- a/Cargo.toml
 +++ b/Cargo.toml
 @@ -29,6 +29,7 @@ members = [
@@ -137,9 +318,17 @@ index 77e9942..8da8a0d 100644
      "src/losos-edge-chain",
      "src/losos-filesd",
      "src/losos-focus",
+@@ -49,6 +50,7 @@ members = [
+     "src/losos-vm-call",
+     "src/losos-vpn",
+     "src/losos-windows-installer",
++    "tools/android-app-trial",
+ ]
+ 
+ # Clippy's rules for every crate, which takes them with `[lints] workspace =
 diff --git a/LICENSES/GPL-3.0-or-later.txt b/LICENSES/GPL-3.0-or-later.txt
 new file mode 100644
-index 0000000..f6cdd22
+index 00000000..f6cdd22a
 --- /dev/null
 +++ b/LICENSES/GPL-3.0-or-later.txt
 @@ -0,0 +1,232 @@
@@ -376,7 +565,7 @@ index 0000000..f6cdd22
 +
 +The GNU General Public License does not permit incorporating your program into proprietary programs. If your program is a subroutine library, you may consider it more useful to permit linking proprietary applications with the library. If this is what you want to do, use the GNU Lesser General Public License instead of this License. But first, please read <https://www.gnu.org/philosophy/why-not-lgpl.html>.
 diff --git a/REUSE.toml b/REUSE.toml
-index b29da17..40037a4 100644
+index b29da17e..40037a4c 100644
 --- a/REUSE.toml
 +++ b/REUSE.toml
 @@ -16,6 +16,14 @@ precedence = "closest"
@@ -395,7 +584,7 @@ index b29da17..40037a4 100644
  # which the logo puts the salmon in front of.
  [[annotations]]
 diff --git a/clippy.toml b/clippy.toml
-index 3110ef1..12b49f3 100644
+index 3110ef11..12b49f3c 100644
 --- a/clippy.toml
 +++ b/clippy.toml
 @@ -3,6 +3,7 @@
@@ -424,7 +613,7 @@ index 3110ef1..12b49f3 100644
      "VideoToolbox",
 diff --git a/nixos/modules/catalogues.nix b/nixos/modules/catalogues.nix
 new file mode 100644
-index 0000000..f1f2ca5
+index 00000000..f1f2ca5a
 --- /dev/null
 +++ b/nixos/modules/catalogues.nix
 @@ -0,0 +1,74 @@
@@ -503,7 +692,7 @@ index 0000000..f1f2ca5
 +  };
 +}
 diff --git a/nixos/modules/default.nix b/nixos/modules/default.nix
-index 1b1595b..1d4c12e 100644
+index 1b1595be..1d4c12eb 100644
 --- a/nixos/modules/default.nix
 +++ b/nixos/modules/default.nix
 @@ -44,6 +44,7 @@
@@ -514,24 +703,9 @@ index 1b1595b..1d4c12e 100644
      ./flatpak-apps.nix
      ./flatpak-losos.nix
      ./games-machine.nix
-diff --git a/nixos/modules/schizo-command.nix b/nixos/modules/schizo-command.nix
-index 5d397bf..65384bf 100644
---- a/nixos/modules/schizo-command.nix
-+++ b/nixos/modules/schizo-command.nix
-@@ -88,7 +88,9 @@ in
-             # And the network machine's file, which nothing else takes away
-             # (schizo-hold.nix).
-             rm -f ${flag} /run/losos-net/schizo
--            systemctl stop losos-schizo.target
-+            # Stopping the target does not wait for its parts, and
-+            # NetworkManager must not read the random addresses again below.
-+            systemctl stop losos-schizo.target ${lib.optionalString standalone "losos-schizo-identity.service"}
-             ;;
-           *)
-             echo "losos-schizo: '$1' is neither on nor off" >&2
 diff --git a/nixos/modules/store-tor.nix b/nixos/modules/store-tor.nix
 new file mode 100644
-index 0000000..c6a6d2e
+index 00000000..c6a6d2e8
 --- /dev/null
 +++ b/nixos/modules/store-tor.nix
 @@ -0,0 +1,106 @@
@@ -641,49 +815,8 @@ index 0000000..c6a6d2e
 +    });
 +  '';
 +}
-diff --git a/nixos/patches/crun-app-machines.patch b/nixos/patches/crun-app-machines.patch
-index c324abc..552a28a 100644
---- a/nixos/patches/crun-app-machines.patch
-+++ b/nixos/patches/crun-app-machines.patch
-@@ -76,12 +76,16 @@
-    ret = krun_start_enter (ctx_id);
-    if (UNLIKELY (ret < 0))
-      error (EXIT_FAILURE, -ret, "could not start krun");
--@@ -771,3 +819,3 @@
-+@@ -750,7 +798,7 @@
-+ {
-+   struct krun_config *kconf = (struct krun_config *) cookie;
-    pid_t pid;
- -  char *passt_argv[10];
- +  char *passt_argv[24];
-    char fd_as_str[16];
--@@ -787,12 +835,26 @@
-+   int use_passt;
-+   int argv_idx;
-+@@ -787,16 +835,30 @@
-  
-    argv_idx = 0;
-    passt_argv[argv_idx++] = (char *) "passt";
-@@ -99,7 +103,7 @@
- -      passt_argv[argv_idx++] = (char *) "--no-dhcp-dns";
- +      passt_argv[argv_idx++] = (char *) "none";
-      }
--+
-+ 
- +  /* DHCP names 10.0.2.3; passt forwards those queries to pasta's DNS,
- +   * which reaches resolved. The guest still cannot open 127.0.0.1.
- +   */
-@@ -111,4 +115,7 @@
- +  passt_argv[argv_idx++] = (char *) "10.0.2.3";
- +  passt_argv[argv_idx++] = (char *) "--dns-host";
- +  passt_argv[argv_idx++] = (char *) "10.0.2.3";
-- 
-++
-+   /* Set --no-map-gw. If the gateway for the network is also the DNS server
-+    * we won't be able to query the DNS server without --no-map-gw.
-+    * See discussion in https://github.com/containers/crun/pull/2099
 diff --git a/nixos/pkgs/android-app-support/android-app-support.sh b/nixos/pkgs/android-app-support/android-app-support.sh
-index 24ef187..33e9240 100644
+index 24ef187c..33e92408 100644
 --- a/nixos/pkgs/android-app-support/android-app-support.sh
 +++ b/nixos/pkgs/android-app-support/android-app-support.sh
 @@ -7,6 +7,10 @@
@@ -712,7 +845,7 @@ index 24ef187..33e9240 100644
      ;;
  esac
 diff --git a/nixos/pkgs/android-app-support/apps.sh b/nixos/pkgs/android-app-support/apps.sh
-index 08400be..0994086 100644
+index 08400bef..0994086b 100644
 --- a/nixos/pkgs/android-app-support/apps.sh
 +++ b/nixos/pkgs/android-app-support/apps.sh
 @@ -95,9 +95,20 @@ name_of() {
@@ -739,7 +872,7 @@ index 08400be..0994086 100644
      adb -s "$serial" install -r "$apk" || { say "android-app-support: $apk did not install"; exit 1; }
 diff --git a/nixos/pkgs/android-app-support/device.sh b/nixos/pkgs/android-app-support/device.sh
 new file mode 100644
-index 0000000..979876b
+index 00000000..f8e188c9
 --- /dev/null
 +++ b/nixos/pkgs/android-app-support/device.sh
 @@ -0,0 +1,47 @@
@@ -783,7 +916,7 @@ index 0000000..979876b
 +say width "${size%x*}"
 +say height "${size#*x}"
 +say density "$(wm density | sed -n 's/^Physical density: //p')"
-+say memory "$(($(sed -n 's/^MemTotal: *\([0-9]*\) kB/\1/p' /proc/meminfo) * 1024))"
++say kilobytes "$(sed -n 's/^MemTotal: *\([0-9]*\) kB/\1/p' /proc/meminfo)"
 +say cores "$(nproc)"
 +pm list libraries | sed 's/^library://' | list libraries
 +pm list features | sed -n 's/^feature:\([^=]*\).*/\1/p' | list features
@@ -792,7 +925,7 @@ index 0000000..979876b
 +}
 diff --git a/nixos/pkgs/android-app-support/links.sh b/nixos/pkgs/android-app-support/links.sh
 new file mode 100644
-index 0000000..7ade2dc
+index 00000000..7ade2dcb
 --- /dev/null
 +++ b/nixos/pkgs/android-app-support/links.sh
 @@ -0,0 +1,50 @@
@@ -847,7 +980,7 @@ index 0000000..7ade2dc
 +  done
 +}
 diff --git a/nixos/pkgs/android-app-support/script.nix b/nixos/pkgs/android-app-support/script.nix
-index 384cd01..175dc8f 100644
+index 384cd01a..175dc8f7 100644
 --- a/nixos/pkgs/android-app-support/script.nix
 +++ b/nixos/pkgs/android-app-support/script.nix
 @@ -70,5 +70,7 @@ builtins.replaceStrings
@@ -858,143 +991,11 @@ index 384cd01..175dc8f 100644
 +    + builtins.readFile ./device.sh
      + builtins.readFile ./android-app-support.sh
    )
-diff --git a/nixos/pkgs/call-with-mold.nix b/nixos/pkgs/call-with-mold.nix
-new file mode 100644
-index 0000000..18f7ed8
---- /dev/null
-+++ b/nixos/pkgs/call-with-mold.nix
-@@ -0,0 +1,62 @@
-+# How the overlay (default.nix) calls the packages this repository builds
-+# itself: linked with mold, and with a fixed number of Cargo jobs.
-+final:
-+let
-+  # What this overlay builds itself links with mold too, Rust and C alike:
-+  # callWithMold hands a package nixpkgs' stdenv and a rustPlatform on it,
-+  # both through useMoldLinker, so buildRustPackage's cc, which rustc links
-+  # with, carries -fuse-ld=mold. Only the arguments a package
-+  # asks for are passed, so a new one needs nothing beyond being called
-+  # through here. Nothing else in nixpkgs is touched, so it all still
-+  # substitutes from cache.nixos.org.
-+  moldStdenv = final.stdenvAdapters.useMoldLinker final.stdenv;
-+  rustPlatformMold =
-+    jobs:
-+    let
-+      rp = final.makeRustPlatform {
-+        inherit (final) rustc cargo;
-+        stdenv = moldStdenv;
-+      };
-+      # Every Cargo build runs `jobs` jobs, whatever the package asks for.
-+      # nixpkgs' hooks pass NIX_BUILD_CORES to cargo as -j, which wins over
-+      # CARGO_BUILD_JOBS, so both are set. Tests run one at a time.
-+      setCargoJobs =
-+        args:
-+        let
-+          env =
-+            (args.cargoEnv or { })
-+            // (args.env or { })
-+            // {
-+              CARGO_BUILD_JOBS = toString jobs;
-+              RUST_TEST_THREADS = "1";
-+              NIX_BUILD_CORES = toString jobs;
-+            };
-+        in
-+        builtins.removeAttrs args [ "cargoEnv" ]
-+        // {
-+          inherit env;
-+          dontUseCargoParallelTests = true;
-+        };
-+    in
-+    rp
-+    // {
-+      buildRustPackage =
-+        args:
-+        rp.buildRustPackage (
-+          if builtins.isFunction args then finalAttrs: setCargoJobs (args finalAttrs) else setCargoJobs args
-+        );
-+    };
-+in
-+rec {
-+  callWithJobs =
-+    jobs:
-+    final.lib.callPackageWith (
-+      final
-+      // {
-+        stdenv = moldStdenv;
-+        rustPlatform = rustPlatformMold jobs;
-+      }
-+    );
-+  # One job, because Rust builds on every core can run the host out of memory.
-+  callWithMold = callWithJobs 1;
-+}
 diff --git a/nixos/pkgs/default.nix b/nixos/pkgs/default.nix
-index ed8fa37..fd1eff8 100644
+index ed8fa37d..489e086a 100644
 --- a/nixos/pkgs/default.nix
 +++ b/nixos/pkgs/default.nix
-@@ -7,61 +7,8 @@ final: prev:
- let
-   # The component sources, at the commits flake.lock pins (sources.nix).
-   sources = import ./sources.nix;
--  # What this overlay builds itself links with mold too, Rust and C alike:
--  # callWithMold hands a package nixpkgs' stdenv and a rustPlatform on it,
--  # both through useMoldLinker, so buildRustPackage's cc, which rustc links
--  # with, carries -fuse-ld=mold. Only the arguments a package
--  # asks for are passed, so a new one needs nothing beyond being called
--  # through here. Nothing else in nixpkgs is touched, so it all still
--  # substitutes from cache.nixos.org.
--  moldStdenv = final.stdenvAdapters.useMoldLinker final.stdenv;
--  rustPlatformMold =
--    jobs:
--    let
--      rp = final.makeRustPlatform {
--        inherit (final) rustc cargo;
--        stdenv = moldStdenv;
--      };
--      # Every Cargo build runs `jobs` jobs, whatever the package asks for.
--      # nixpkgs' hooks pass NIX_BUILD_CORES to cargo as -j, which wins over
--      # CARGO_BUILD_JOBS, so both are set. Tests run one at a time.
--      setCargoJobs =
--        args:
--        let
--          env =
--            (args.cargoEnv or { })
--            // (args.env or { })
--            // {
--              CARGO_BUILD_JOBS = toString jobs;
--              RUST_TEST_THREADS = "1";
--              NIX_BUILD_CORES = toString jobs;
--            };
--        in
--        builtins.removeAttrs args [ "cargoEnv" ]
--        // {
--          inherit env;
--          dontUseCargoParallelTests = true;
--        };
--    in
--    rp
--    // {
--      buildRustPackage =
--        args:
--        rp.buildRustPackage (
--          if builtins.isFunction args then finalAttrs: setCargoJobs (args finalAttrs) else setCargoJobs args
--        );
--    };
--  callWithJobs =
--    jobs:
--    final.lib.callPackageWith (
--      final
--      // {
--        stdenv = moldStdenv;
--        rustPlatform = rustPlatformMold jobs;
--      }
--    );
--  # One job, because Rust builds on every core can run the host out of memory.
--  callWithMold = callWithJobs 1;
-+  # Our own packages link with mold (call-with-mold.nix).
-+  inherit (import ./call-with-mold.nix final) callWithJobs callWithMold;
- in
- {
-   # The Rust programs under src/, one workspace and one build of their
-@@ -206,6 +153,8 @@ in
+@@ -206,6 +206,8 @@ in
    qemu = prev.qemu;
    # The system-wide ad blocker (docs/adblock.md).
    losos-adblock = callWithMold ./losos-adblock.nix { };
@@ -1005,7 +1006,7 @@ index ed8fa37..fd1eff8 100644
    x2mcsapi = callWithMold ./x2mcsapi.nix { source = sources.mcsapi; };
 diff --git a/nixos/pkgs/losos-catalogues.nix b/nixos/pkgs/losos-catalogues.nix
 new file mode 100644
-index 0000000..0f690a1
+index 00000000..0f690a1f
 --- /dev/null
 +++ b/nixos/pkgs/losos-catalogues.nix
 @@ -0,0 +1,50 @@
@@ -1059,27 +1060,8 @@ index 0000000..0f690a1
 +    mainProgram = "losos-catalogues";
 +  };
 +}
-diff --git a/nixos/tests/guest-dns.nix b/nixos/tests/guest-dns.nix
-index 287d8a9..38dbc92 100644
---- a/nixos/tests/guest-dns.nix
-+++ b/nixos/tests/guest-dns.nix
-@@ -20,10 +20,10 @@ pkgs.runCommand "losos-guest-dns" { } ''
-   grep -F '"${guestDns.guest}"' ${windows} ${macos}
-   grep -F '"DNS":"${guestDns.guest}"' ${windows} ${macos}
-   grep -F -- '-dns-server ${guestDns.host}' ${../pkgs/android-app-support/pixel.sh}
--  grep -F 'const GUEST_DNS: &str = "${guestDns.guest}"' ${../src/losos-app-machine/src/walls.rs}
--  grep -F 'const HOST_DNS: &str = "${guestDns.host}"' ${../src/losos-app-machine/src/walls.rs}
--  grep -F -- '--map-host-loopback,none' ${../src/losos-app-machine/src/walls.rs}
--  grep -F -- '--dns-host,{HOST_DNS}' ${../src/losos-app-machine/src/walls.rs}
-+  grep -F 'const GUEST_DNS: &str = "${guestDns.guest}"' ${../../src/losos-app-machine/src/walls.rs}
-+  grep -F 'const HOST_DNS: &str = "${guestDns.host}"' ${../../src/losos-app-machine/src/walls.rs}
-+  grep -F -- '--map-host-loopback,none' ${../../src/losos-app-machine/src/walls.rs}
-+  grep -F -- '--dns-host,{HOST_DNS}' ${../../src/losos-app-machine/src/walls.rs}
-   grep -F -- '--dns-host' ${../patches/crun-app-machines.patch}
-   grep -F -- '--map-host-loopback' ${../patches/crun-app-machines.patch}
-   grep -F '${guestDns.guest}' ${../patches/crun-app-machines.patch}
 diff --git a/nixos/tests/privileges.nix b/nixos/tests/privileges.nix
-index 76ee557..91e261a 100644
+index 76ee557f..4951545d 100644
 --- a/nixos/tests/privileges.nix
 +++ b/nixos/tests/privileges.nix
 @@ -50,6 +50,8 @@
@@ -1091,29 +1073,8 @@ index 76ee557..91e261a 100644
            "losos-adblock-encrypted-dns@strict.service",
        ]:
            status, _ = machine.execute(
-@@ -122,10 +124,16 @@
-       machine.fail("runuser -u alice -- losos-adblock allow add shop.example.com")
- 
-   with subtest("anyone is told whether an edge is set"):
--      # Together and again, as losos-edge-chain clears the file (edge-exit.nix).
-+      # losos-edge-chain takes the file away every two seconds while no edge
-+      # is set (edge-exit-chain.nix), sooner than a slow machine's runuser
-+      # gets to look.
-+      machine.succeed(
-+          "systemctl stop losos-edge-chain.service",
-+          "install -m 600 /dev/null /run/losos-schizo/edge/edge.json",
-+          "runuser -u alice -- losos-schizo status | grep -x edge=set",
-+      )
-+      machine.succeed("systemctl start losos-edge-chain.service")
-       machine.wait_until_succeeds(
--          "install -m 600 /dev/null /run/losos-schizo/edge/edge.json"
--          " && runuser -u alice -- losos-schizo status | grep -x edge=set"
-+          "runuser -u alice -- losos-schizo status | grep -x edge=none"
-       )
--      machine.succeed("rm -f /run/losos-schizo/edge/edge.json")
- ''
 diff --git a/nixos/tests/program-tests.nix b/nixos/tests/program-tests.nix
-index 100da77..546763d 100644
+index 100da774..546763dc 100644
 --- a/nixos/tests/program-tests.nix
 +++ b/nixos/tests/program-tests.nix
 @@ -32,6 +32,7 @@ in
@@ -1124,78 +1085,9 @@ index 100da77..546763d 100644
    "losos-machine-labels"
    "losos-login-bridge"
    "losos-tokens"
-diff --git a/src/losos-app-machine/src/message/args.rs b/src/losos-app-machine/src/message/args.rs
-index 1d7915e..411b961 100644
---- a/src/losos-app-machine/src/message/args.rs
-+++ b/src/losos-app-machine/src/message/args.rs
-@@ -1,9 +1,13 @@
- //! A call's arguments, written again with the method's signature.
- 
- use serde::Serialize;
--use serde::ser::{SerializeTuple, Serializer};
-+use serde::ser::{Error, SerializeTuple, Serializer};
- use zbus::zvariant::{DynamicType, OwnedValue, Value};
- 
-+/// For `GVariant`'s maybe. zvariant has that case only while a program of the
-+/// workspace asks for `GVariant`, so the matches below can't name it.
-+const NOT_DBUS: &str = "D-Bus has no such value";
-+
- /// A message's arguments with the signature a method has, not a struct's.
- pub struct Args {
-     pub signature: zbus::zvariant::Signature,
-@@ -30,6 +34,12 @@ impl serde::Serialize for Args {
- }
- 
- fn one<S: Serializer>(field: &OwnedValue, serializer: S) -> std::result::Result<S::Ok, S::Error> {
-+    if let Value::Fd(v) = &**field {
-+        return v.serialize(serializer);
-+    }
-+    if let Value::Value(v) = &**field {
-+        return v.serialize(serializer);
-+    }
-     match &**field {
-         Value::U8(v) => v.serialize(serializer),
-         Value::Bool(v) => v.serialize(serializer),
-@@ -43,16 +53,20 @@ fn one<S: Serializer>(field: &OwnedValue, serializer: S) -> std::result::Result<
-         Value::Str(v) => v.as_str().serialize(serializer),
-         Value::Signature(v) => v.serialize(serializer),
-         Value::ObjectPath(v) => v.serialize(serializer),
--        Value::Value(v) => v.serialize(serializer),
-         Value::Array(v) => v.serialize(serializer),
-         Value::Dict(v) => v.serialize(serializer),
-         Value::Structure(v) => v.serialize(serializer),
--        #[cfg(unix)]
--        Value::Fd(v) => v.serialize(serializer),
-+        _ => Err(S::Error::custom(NOT_DBUS)),
-     }
- }
- 
- fn many<S: SerializeTuple>(tuple: &mut S, field: &OwnedValue) -> std::result::Result<(), S::Error> {
-+    if let Value::Fd(v) = &**field {
-+        return tuple.serialize_element(v);
-+    }
-+    if let Value::Value(v) = &**field {
-+        return tuple.serialize_element(&**v);
-+    }
-     match &**field {
-         Value::U8(v) => tuple.serialize_element(v),
-         Value::Bool(v) => tuple.serialize_element(v),
-@@ -66,11 +80,9 @@ fn many<S: SerializeTuple>(tuple: &mut S, field: &OwnedValue) -> std::result::Re
-         Value::Str(v) => tuple.serialize_element(v.as_str()),
-         Value::Signature(v) => tuple.serialize_element(v),
-         Value::ObjectPath(v) => tuple.serialize_element(v),
--        Value::Value(v) => tuple.serialize_element(&**v),
-         Value::Array(v) => tuple.serialize_element(v),
-         Value::Dict(v) => tuple.serialize_element(v),
-         Value::Structure(v) => tuple.serialize_element(v),
--        #[cfg(unix)]
--        Value::Fd(v) => tuple.serialize_element(v),
-+        _ => Err(S::Error::custom(NOT_DBUS)),
-     }
- }
 diff --git a/src/losos-catalogues/Cargo.toml b/src/losos-catalogues/Cargo.toml
 new file mode 100644
-index 0000000..aaf1d8c
+index 00000000..aaf1d8cb
 --- /dev/null
 +++ b/src/losos-catalogues/Cargo.toml
 @@ -0,0 +1,33 @@
@@ -1234,7 +1126,7 @@ index 0000000..aaf1d8c
 +too_many_lines = "deny"
 diff --git a/src/losos-catalogues/src/android/choose.rs b/src/losos-catalogues/src/android/choose.rs
 new file mode 100644
-index 0000000..dbff638
+index 00000000..dbff6386
 --- /dev/null
 +++ b/src/losos-catalogues/src/android/choose.rs
 @@ -0,0 +1,100 @@
@@ -1340,7 +1232,7 @@ index 0000000..dbff638
 +}
 diff --git a/src/losos-catalogues/src/android/entry.rs b/src/losos-catalogues/src/android/entry.rs
 new file mode 100644
-index 0000000..abfb52a
+index 00000000..abfb52a8
 --- /dev/null
 +++ b/src/losos-catalogues/src/android/entry.rs
 @@ -0,0 +1,110 @@
@@ -1456,10 +1348,10 @@ index 0000000..abfb52a
 +}
 diff --git a/src/losos-catalogues/src/android/index.rs b/src/losos-catalogues/src/android/index.rs
 new file mode 100644
-index 0000000..b466700
+index 00000000..da2eea44
 --- /dev/null
 +++ b/src/losos-catalogues/src/android/index.rs
-@@ -0,0 +1,139 @@
+@@ -0,0 +1,140 @@
 +//! The index, `index-v2.json`: every app with its texts and versions.
 +
 +use std::collections::BTreeMap;
@@ -1543,6 +1435,7 @@ index 0000000..b466700
 +        let icon = Self::local(icon).unwrap_or_default();
 +        let lead = Lead {
 +            signer: version.signer(),
++            version: version.manifest.version_name.clone(),
 +            url: format!("{address}{}", version.file.name),
 +            sha256: version.file.sha256,
 +            icon: if icon.name.is_empty() {
@@ -1601,7 +1494,7 @@ index 0000000..b466700
 +}
 diff --git a/src/losos-catalogues/src/android/mod.rs b/src/losos-catalogues/src/android/mod.rs
 new file mode 100644
-index 0000000..69e0bba
+index 00000000..69e0bbac
 --- /dev/null
 +++ b/src/losos-catalogues/src/android/mod.rs
 @@ -0,0 +1,65 @@
@@ -1672,7 +1565,7 @@ index 0000000..69e0bba
 +}
 diff --git a/src/losos-catalogues/src/app.rs b/src/losos-catalogues/src/app.rs
 new file mode 100644
-index 0000000..7711365
+index 00000000..77113652
 --- /dev/null
 +++ b/src/losos-catalogues/src/app.rs
 @@ -0,0 +1,163 @@
@@ -1841,7 +1734,7 @@ index 0000000..7711365
 +}
 diff --git a/src/losos-catalogues/src/appgallery.rs b/src/losos-catalogues/src/appgallery.rs
 new file mode 100644
-index 0000000..0a305bb
+index 00000000..0a305bbf
 --- /dev/null
 +++ b/src/losos-catalogues/src/appgallery.rs
 @@ -0,0 +1,163 @@
@@ -2010,7 +1903,7 @@ index 0000000..0a305bb
 +}
 diff --git a/src/losos-catalogues/src/apple.rs b/src/losos-catalogues/src/apple.rs
 new file mode 100644
-index 0000000..30d39a9
+index 00000000..30d39a98
 --- /dev/null
 +++ b/src/losos-catalogues/src/apple.rs
 @@ -0,0 +1,124 @@
@@ -2140,7 +2033,7 @@ index 0000000..30d39a9
 +}
 diff --git a/src/losos-catalogues/src/command.rs b/src/losos-catalogues/src/command.rs
 new file mode 100644
-index 0000000..cf9eb70
+index 00000000..cf9eb70d
 --- /dev/null
 +++ b/src/losos-catalogues/src/command.rs
 @@ -0,0 +1,100 @@
@@ -2246,7 +2139,7 @@ index 0000000..cf9eb70
 +}
 diff --git a/src/losos-catalogues/src/digest.rs b/src/losos-catalogues/src/digest.rs
 new file mode 100644
-index 0000000..3440e3d
+index 00000000..3440e3da
 --- /dev/null
 +++ b/src/losos-catalogues/src/digest.rs
 @@ -0,0 +1,50 @@
@@ -2302,7 +2195,7 @@ index 0000000..3440e3d
 +}
 diff --git a/src/losos-catalogues/src/error.rs b/src/losos-catalogues/src/error.rs
 new file mode 100644
-index 0000000..0005994
+index 00000000..0005994d
 --- /dev/null
 +++ b/src/losos-catalogues/src/error.rs
 @@ -0,0 +1,65 @@
@@ -2373,7 +2266,7 @@ index 0000000..0005994
 +}
 diff --git a/src/losos-catalogues/src/fetch.rs b/src/losos-catalogues/src/fetch.rs
 new file mode 100644
-index 0000000..51a2b78
+index 00000000..51a2b786
 --- /dev/null
 +++ b/src/losos-catalogues/src/fetch.rs
 @@ -0,0 +1,73 @@
@@ -2452,7 +2345,7 @@ index 0000000..51a2b78
 +}
 diff --git a/src/losos-catalogues/src/guest.rs b/src/losos-catalogues/src/guest.rs
 new file mode 100644
-index 0000000..d0ea3cd
+index 00000000..d0ea3cd9
 --- /dev/null
 +++ b/src/losos-catalogues/src/guest.rs
 @@ -0,0 +1,109 @@
@@ -2567,7 +2460,7 @@ index 0000000..d0ea3cd
 +}
 diff --git a/src/losos-catalogues/src/homebrew.rs b/src/losos-catalogues/src/homebrew.rs
 new file mode 100644
-index 0000000..93376a7
+index 00000000..93376a79
 --- /dev/null
 +++ b/src/losos-catalogues/src/homebrew.rs
 @@ -0,0 +1,126 @@
@@ -2699,7 +2592,7 @@ index 0000000..93376a7
 +}
 diff --git a/src/losos-catalogues/src/http.rs b/src/losos-catalogues/src/http.rs
 new file mode 100644
-index 0000000..d5d3755
+index 00000000..d5d37557
 --- /dev/null
 +++ b/src/losos-catalogues/src/http.rs
 @@ -0,0 +1,187 @@
@@ -2892,7 +2785,7 @@ index 0000000..d5d3755
 +}
 diff --git a/src/losos-catalogues/src/icon.rs b/src/losos-catalogues/src/icon.rs
 new file mode 100644
-index 0000000..ca040f3
+index 00000000..ca040f39
 --- /dev/null
 +++ b/src/losos-catalogues/src/icon.rs
 @@ -0,0 +1,71 @@
@@ -2969,7 +2862,7 @@ index 0000000..ca040f3
 +}
 diff --git a/src/losos-catalogues/src/install.rs b/src/losos-catalogues/src/install.rs
 new file mode 100644
-index 0000000..80b3cf0
+index 00000000..80b3cf0a
 --- /dev/null
 +++ b/src/losos-catalogues/src/install.rs
 @@ -0,0 +1,144 @@
@@ -3119,10 +3012,10 @@ index 0000000..80b3cf0
 +}
 diff --git a/src/losos-catalogues/src/lead.rs b/src/losos-catalogues/src/lead.rs
 new file mode 100644
-index 0000000..77463d9
+index 00000000..1cfbf58b
 --- /dev/null
 +++ b/src/losos-catalogues/src/lead.rs
-@@ -0,0 +1,33 @@
+@@ -0,0 +1,36 @@
 +//! How an app in a list is downloaded: kept beside the list, so an install
 +//! uses what was checked and not what the screen shows.
 +
@@ -3138,6 +3031,9 @@ index 0000000..77463d9
 +    /// must have. Empty where the source gives none.
 +    #[serde(default, skip_serializing_if = "String::is_empty")]
 +    pub sha256: String,
++    /// Which version that is, for an Android app.
++    #[serde(default, skip_serializing_if = "String::is_empty")]
++    pub version: String,
 +    #[serde(default, skip_serializing_if = "String::is_empty")]
 +    pub icon: String,
 +    #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -3158,7 +3054,7 @@ index 0000000..77463d9
 +}
 diff --git a/src/losos-catalogues/src/locale.rs b/src/losos-catalogues/src/locale.rs
 new file mode 100644
-index 0000000..84b8891
+index 00000000..84b8891b
 --- /dev/null
 +++ b/src/losos-catalogues/src/locale.rs
 @@ -0,0 +1,59 @@
@@ -3223,7 +3119,7 @@ index 0000000..84b8891
 +}
 diff --git a/src/losos-catalogues/src/main.rs b/src/losos-catalogues/src/main.rs
 new file mode 100644
-index 0000000..19b4450
+index 00000000..19b44502
 --- /dev/null
 +++ b/src/losos-catalogues/src/main.rs
 @@ -0,0 +1,63 @@
@@ -3292,10 +3188,10 @@ index 0000000..19b4450
 +}
 diff --git a/src/losos-catalogues/src/play/delivery.rs b/src/losos-catalogues/src/play/delivery.rs
 new file mode 100644
-index 0000000..edb1230
+index 00000000..9a6f4f1f
 --- /dev/null
 +++ b/src/losos-catalogues/src/play/delivery.rs
-@@ -0,0 +1,94 @@
+@@ -0,0 +1,96 @@
 +// SPDX-FileCopyrightText: 2026 Aurora OSS
 +// SPDX-FileCopyrightText: 2026 Matus Mastena
 +// SPDX-License-Identifier: GPL-3.0-or-later
@@ -3348,6 +3244,7 @@ index 0000000..edb1230
 +        headers.push(("x-dfe-item-field-mask", "IgEE".to_owned()));
 +        let url = "https://play.googleapis.com/fdfe/getItems";
 +        let answer = self.client.post(url, &headers, &request, 8)?;
++        eprintln!("getItems: {} bytes {:02x?}", answer.len(), &answer[..answer.len().min(160)]);
 +        Fields(&answer)
 +            .at(&[11, 2, 3, 2])
 +            .and_then(|version| version.number(1))
@@ -3357,6 +3254,7 @@ index 0000000..edb1230
 +    pub fn read(answer: &[u8]) -> Result<Vec<Part>, Error> {
 +        let wrong = || Error::Unexpected("Google Play", "an app without files".into());
 +        let delivery = Fields(answer).at(&[1, 21]).ok_or_else(wrong)?;
++        eprintln!("delivery status {:?}", delivery.number(1));
 +        match delivery.number(1) {
 +            Some(1) => {}
 +            // Not in this country, or not for this phone; Google says no more.
@@ -3392,7 +3290,7 @@ index 0000000..edb1230
 +}
 diff --git a/src/losos-catalogues/src/play/device.rs b/src/losos-catalogues/src/play/device.rs
 new file mode 100644
-index 0000000..e068294
+index 00000000..1b6ae520
 --- /dev/null
 +++ b/src/losos-catalogues/src/play/device.rs
 @@ -0,0 +1,149 @@
@@ -3522,7 +3420,7 @@ index 0000000..e068294
 +            .each(15, self.list("gl-extensions"))
 +            .number(16, 0)
 +            .number(19, 0)
-+            .number(20, self.number("memory"))
++            .number(20, self.number("kilobytes") * 1024)
 +            .number(21, self.number("cores"));
 +        features(message)
 +    }
@@ -3547,7 +3445,7 @@ index 0000000..e068294
 +}
 diff --git a/src/losos-catalogues/src/play/dig.rs b/src/losos-catalogues/src/play/dig.rs
 new file mode 100644
-index 0000000..175ea70
+index 00000000..175ea70a
 --- /dev/null
 +++ b/src/losos-catalogues/src/play/dig.rs
 @@ -0,0 +1,53 @@
@@ -3606,7 +3504,7 @@ index 0000000..175ea70
 +}
 diff --git a/src/losos-catalogues/src/play/listing.rs b/src/losos-catalogues/src/play/listing.rs
 new file mode 100644
-index 0000000..59b57c2
+index 00000000..59b57c2e
 --- /dev/null
 +++ b/src/losos-catalogues/src/play/listing.rs
 @@ -0,0 +1,66 @@
@@ -3678,7 +3576,7 @@ index 0000000..59b57c2
 +}
 diff --git a/src/losos-catalogues/src/play/mod.rs b/src/losos-catalogues/src/play/mod.rs
 new file mode 100644
-index 0000000..7272dd8
+index 00000000..7272dd84
 --- /dev/null
 +++ b/src/losos-catalogues/src/play/mod.rs
 @@ -0,0 +1,64 @@
@@ -3748,7 +3646,7 @@ index 0000000..7272dd8
 +}
 diff --git a/src/losos-catalogues/src/play/rpc.rs b/src/losos-catalogues/src/play/rpc.rs
 new file mode 100644
-index 0000000..4fe1d28
+index 00000000..4fe1d288
 --- /dev/null
 +++ b/src/losos-catalogues/src/play/rpc.rs
 @@ -0,0 +1,107 @@
@@ -3861,7 +3759,7 @@ index 0000000..4fe1d28
 +}
 diff --git a/src/losos-catalogues/src/play/session.rs b/src/losos-catalogues/src/play/session.rs
 new file mode 100644
-index 0000000..d38f37a
+index 00000000..d38f37a1
 --- /dev/null
 +++ b/src/losos-catalogues/src/play/session.rs
 @@ -0,0 +1,157 @@
@@ -4024,7 +3922,7 @@ index 0000000..d38f37a
 +}
 diff --git a/src/losos-catalogues/src/play/tokens/metadata.json b/src/losos-catalogues/src/play/tokens/metadata.json
 new file mode 100644
-index 0000000..52d7480
+index 00000000..52d7480c
 --- /dev/null
 +++ b/src/losos-catalogues/src/play/tokens/metadata.json
 @@ -0,0 +1 @@
@@ -4032,7 +3930,7 @@ index 0000000..52d7480
 \ No newline at end of file
 diff --git a/src/losos-catalogues/src/play/tokens/search.json b/src/losos-catalogues/src/play/tokens/search.json
 new file mode 100644
-index 0000000..676eb3b
+index 00000000..676eb3b9
 --- /dev/null
 +++ b/src/losos-catalogues/src/play/tokens/search.json
 @@ -0,0 +1 @@
@@ -4040,7 +3938,7 @@ index 0000000..676eb3b
 \ No newline at end of file
 diff --git a/src/losos-catalogues/src/play/web.rs b/src/losos-catalogues/src/play/web.rs
 new file mode 100644
-index 0000000..e6041bf
+index 00000000..e6041bf8
 --- /dev/null
 +++ b/src/losos-catalogues/src/play/web.rs
 @@ -0,0 +1,82 @@
@@ -4128,7 +4026,7 @@ index 0000000..e6041bf
 +}
 diff --git a/src/losos-catalogues/src/play/wire.rs b/src/losos-catalogues/src/play/wire.rs
 new file mode 100644
-index 0000000..178616b
+index 00000000..178616b0
 --- /dev/null
 +++ b/src/losos-catalogues/src/play/wire.rs
 @@ -0,0 +1,139 @@
@@ -4273,7 +4171,7 @@ index 0000000..178616b
 +}
 diff --git a/src/losos-catalogues/src/route.rs b/src/losos-catalogues/src/route.rs
 new file mode 100644
-index 0000000..0c510f3
+index 00000000..0c510f3e
 --- /dev/null
 +++ b/src/losos-catalogues/src/route.rs
 @@ -0,0 +1,59 @@
@@ -4338,7 +4236,7 @@ index 0000000..0c510f3
 +}
 diff --git a/src/losos-catalogues/src/scratch.rs b/src/losos-catalogues/src/scratch.rs
 new file mode 100644
-index 0000000..3f6e346
+index 00000000..3f6e3467
 --- /dev/null
 +++ b/src/losos-catalogues/src/scratch.rs
 @@ -0,0 +1,35 @@
@@ -4379,7 +4277,7 @@ index 0000000..3f6e346
 +}
 diff --git a/src/losos-catalogues/src/shelf.rs b/src/losos-catalogues/src/shelf.rs
 new file mode 100644
-index 0000000..a41659c
+index 00000000..a41659c0
 --- /dev/null
 +++ b/src/losos-catalogues/src/shelf.rs
 @@ -0,0 +1,86 @@
@@ -4471,7 +4369,7 @@ index 0000000..a41659c
 +}
 diff --git a/src/losos-catalogues/src/signer.rs b/src/losos-catalogues/src/signer.rs
 new file mode 100644
-index 0000000..04ce244
+index 00000000..04ce2443
 --- /dev/null
 +++ b/src/losos-catalogues/src/signer.rs
 @@ -0,0 +1,84 @@
@@ -4561,7 +4459,7 @@ index 0000000..04ce244
 +}
 diff --git a/src/losos-catalogues/src/sniff.rs b/src/losos-catalogues/src/sniff.rs
 new file mode 100644
-index 0000000..3f97268
+index 00000000..3f97268c
 --- /dev/null
 +++ b/src/losos-catalogues/src/sniff.rs
 @@ -0,0 +1,65 @@
@@ -4632,7 +4530,7 @@ index 0000000..3f97268
 +}
 diff --git a/src/losos-catalogues/src/source.rs b/src/losos-catalogues/src/source.rs
 new file mode 100644
-index 0000000..942bd5e
+index 00000000..942bd5e4
 --- /dev/null
 +++ b/src/losos-catalogues/src/source.rs
 @@ -0,0 +1,156 @@
@@ -4794,7 +4692,7 @@ index 0000000..942bd5e
 +}
 diff --git a/src/losos-catalogues/src/tests/android.rs b/src/losos-catalogues/src/tests/android.rs
 new file mode 100644
-index 0000000..9e0cf38
+index 00000000..9e0cf384
 --- /dev/null
 +++ b/src/losos-catalogues/src/tests/android.rs
 @@ -0,0 +1,84 @@
@@ -4884,7 +4782,7 @@ index 0000000..9e0cf38
 +}
 diff --git a/src/losos-catalogues/src/tests/appgallery.rs b/src/losos-catalogues/src/tests/appgallery.rs
 new file mode 100644
-index 0000000..ea2e55d
+index 00000000..ea2e55d9
 --- /dev/null
 +++ b/src/losos-catalogues/src/tests/appgallery.rs
 @@ -0,0 +1,107 @@
@@ -4997,7 +4895,7 @@ index 0000000..ea2e55d
 +}
 diff --git a/src/losos-catalogues/src/tests/apps.rs b/src/losos-catalogues/src/tests/apps.rs
 new file mode 100644
-index 0000000..7e63bee
+index 00000000..7e63bee1
 --- /dev/null
 +++ b/src/losos-catalogues/src/tests/apps.rs
 @@ -0,0 +1,82 @@
@@ -5085,7 +4983,7 @@ index 0000000..7e63bee
 +}
 diff --git a/src/losos-catalogues/src/tests/homebrew.rs b/src/losos-catalogues/src/tests/homebrew.rs
 new file mode 100644
-index 0000000..58a25cc
+index 00000000..58a25cc0
 --- /dev/null
 +++ b/src/losos-catalogues/src/tests/homebrew.rs
 @@ -0,0 +1,27 @@
@@ -5118,7 +5016,7 @@ index 0000000..58a25cc
 +}
 diff --git a/src/losos-catalogues/src/tests/mod.rs b/src/losos-catalogues/src/tests/mod.rs
 new file mode 100644
-index 0000000..dae67ff
+index 00000000..dae67ffd
 --- /dev/null
 +++ b/src/losos-catalogues/src/tests/mod.rs
 @@ -0,0 +1,10 @@
@@ -5134,7 +5032,7 @@ index 0000000..dae67ff
 +mod winget;
 diff --git a/src/losos-catalogues/src/tests/play.rs b/src/losos-catalogues/src/tests/play.rs
 new file mode 100644
-index 0000000..1c87430
+index 00000000..1c874304
 --- /dev/null
 +++ b/src/losos-catalogues/src/tests/play.rs
 @@ -0,0 +1,108 @@
@@ -5248,7 +5146,7 @@ index 0000000..1c87430
 +}
 diff --git a/src/losos-catalogues/src/tests/route.rs b/src/losos-catalogues/src/tests/route.rs
 new file mode 100644
-index 0000000..bfecb02
+index 00000000..bfecb02b
 --- /dev/null
 +++ b/src/losos-catalogues/src/tests/route.rs
 @@ -0,0 +1,31 @@
@@ -5285,7 +5183,7 @@ index 0000000..bfecb02
 +}
 diff --git a/src/losos-catalogues/src/tests/winget.rs b/src/losos-catalogues/src/tests/winget.rs
 new file mode 100644
-index 0000000..908dda0
+index 00000000..908dda00
 --- /dev/null
 +++ b/src/losos-catalogues/src/tests/winget.rs
 @@ -0,0 +1,56 @@
@@ -5347,7 +5245,7 @@ index 0000000..908dda0
 +}
 diff --git a/src/losos-catalogues/src/tool.rs b/src/losos-catalogues/src/tool.rs
 new file mode 100644
-index 0000000..1339749
+index 00000000..1339749f
 --- /dev/null
 +++ b/src/losos-catalogues/src/tool.rs
 @@ -0,0 +1,43 @@
@@ -5396,7 +5294,7 @@ index 0000000..1339749
 +}
 diff --git a/src/losos-catalogues/src/winget/database.rs b/src/losos-catalogues/src/winget/database.rs
 new file mode 100644
-index 0000000..529f0fc
+index 00000000..529f0fc0
 --- /dev/null
 +++ b/src/losos-catalogues/src/winget/database.rs
 @@ -0,0 +1,118 @@
@@ -5520,7 +5418,7 @@ index 0000000..529f0fc
 +}
 diff --git a/src/losos-catalogues/src/winget/manifest.rs b/src/losos-catalogues/src/winget/manifest.rs
 new file mode 100644
-index 0000000..275f14c
+index 00000000..275f14c4
 --- /dev/null
 +++ b/src/losos-catalogues/src/winget/manifest.rs
 @@ -0,0 +1,127 @@
@@ -5653,7 +5551,7 @@ index 0000000..275f14c
 +}
 diff --git a/src/losos-catalogues/src/winget/mod.rs b/src/losos-catalogues/src/winget/mod.rs
 new file mode 100644
-index 0000000..27070b9
+index 00000000..27070b9d
 --- /dev/null
 +++ b/src/losos-catalogues/src/winget/mod.rs
 @@ -0,0 +1,79 @@
@@ -5738,7 +5636,7 @@ index 0000000..27070b9
 +}
 diff --git a/src/losos-catalogues/src/winget/versions.rs b/src/losos-catalogues/src/winget/versions.rs
 new file mode 100644
-index 0000000..593f1c3
+index 00000000..593f1c30
 --- /dev/null
 +++ b/src/losos-catalogues/src/winget/versions.rs
 @@ -0,0 +1,90 @@
@@ -5834,7 +5732,7 @@ index 0000000..593f1c3
 +}
 diff --git a/src/losos-catalogues/src/words.rs b/src/losos-catalogues/src/words.rs
 new file mode 100644
-index 0000000..beeef78
+index 00000000..beeef78f
 --- /dev/null
 +++ b/src/losos-catalogues/src/words.rs
 @@ -0,0 +1,83 @@
@@ -5921,14 +5819,1282 @@ index 0000000..beeef78
 +        out
 +    }
 +}
-diff --git a/src/losos-installer/src/catalogue.rs b/src/losos-installer/src/catalogue.rs
-index 197d83f..360edb3 100644
---- a/src/losos-installer/src/catalogue.rs
-+++ b/src/losos-installer/src/catalogue.rs
-@@ -1,5 +1,5 @@
- //! Flathub's catalogue in the new system's root, so that the Store is full
--//! the first time it opens, with a network or without. FlatPark's is left
-+//! the first time it opens, with a network or without. `FlatPark`'s is left
- //! for the installed system: the install must not wait on flatpark.org.
- //!
- //! The new system fetches it, with its own Flatpak and the key it pins
+diff --git a/tools/android-app-support-test b/tools/android-app-support-test
+index 5669514c..cff3cf5d 100755
+--- a/tools/android-app-support-test
++++ b/tools/android-app-support-test
+@@ -22,78 +22,12 @@ set -euo pipefail
+ out=$(realpath -m "${1:?usage: android-app-support-test OUT}")
+ mkdir -p "$out"
+ cd "$(dirname "$(dirname "$(realpath "$0")")")"
+-config=".#nixosConfigurations.losos-desktop-x86_64.config"
+-
+-step() { printf '\n== %s\n' "$*"; }
+-fail() {
+-  printf '::error::%s\n' "$*"
+-  exit 1
+-}
+-
+-step "Building the image's android-app-support and its user units"
+-package=$(nix build --no-link --print-out-paths .#legacyPackages.x86_64-linux.android-app-support)
+-export PATH=$package/bin:$PATH
+-units=$HOME/.config/systemd/user
+-mkdir -p "$units"
+-for unit in android-app-support.service android-app-support-setup.service android-app-support-apps.service android-app-support-adb.service; do
+-  file=$(nix build --no-link --print-out-paths "$config.systemd.user.units.\"$unit\".unit")
+-  install -m 0644 "$file/$unit" "$units/$unit"
+-done
+-systemctl --user daemon-reload
+-
+-# The desktop's Xwayland, which the emulator draws through with GLX, and
+-# what the user manager would have from xwayland-satellite.
+-export DISPLAY=:99
+-Xvfb "$DISPLAY" -screen 0 1600x1200x24 -nolisten tcp &
+-xvfb=$!
+-sleep 2
+-systemctl --user set-environment DISPLAY="$DISPLAY" ANDROID_APP_SUPPORT_GPU=host \
+-  "ANDROID_APP_SUPPORT_EMULATOR_FLAGS=-feature -Vulkan"
++. tools/android-pixel.sh
+ 
++pixel_build
++trap pixel_journal EXIT
+ data=${XDG_DATA_HOME:-$HOME/.local/share}/android-app-support
+-# The units' log, kept with the screenshots and, when a step fails, printed
+-# here too, since the emulator's own reasons for stopping are only there.
+-# The runner's journald may keep a user's log only in the system journal.
+-journal() {
+-  local status=$?
+-  journalctl --user --no-pager -o short-monotonic -u 'android-app-support*' > "$out/journal.txt" 2>&1 || true
+-  if ! grep -q 'android-app-support' "$out/journal.txt"; then
+-    # shellcheck disable=SC2024 # the file is the runner user's, as it should be
+-    sudo -n journalctl --no-pager -o short-monotonic "_UID=$(id -u)" > "$out/journal.txt" 2>&1 || true
+-  fi
+-  if [ "$status" -ne 0 ]; then
+-    echo "::group::The units' log"
+-    # Without leaving out the line the emulator's libunwind writes each
+-    # time llvmpipe compiles a shader, which is most of the log on a
+-    # runner with no GPU.
+-    grep -v '__unw_add_dynamic_fde' "$out/journal.txt" | tail -n 300
+-    echo "::endgroup::"
+-  fi
+-}
+-trap journal EXIT
+-
+-step "Setting Android up, as the Android app does the first time"
+-android-app-support status
+-systemctl --user start android-app-support-setup.service
+-start=$SECONDS
+-last=
+-while :; do
+-  status=$(android-app-support status)
+-  state=$(jq -r .state <<< "$status")
+-  detail=$(jq -r .detail <<< "$status")
+-  if [ "$state $detail" != "$last" ]; then
+-    printf '[%4ds] %s: %s\n' $((SECONDS - start)) "$state" "$detail"
+-    last="$state $detail"
+-  fi
+-  case $state in
+-    running) break ;;
+-    failed | unsupported) fail "the setup stopped: $detail" ;;
+-  esac
+-  [ $((SECONDS - start)) -lt 2400 ] || fail "the setup took more than 40 minutes"
+-  sleep 5
+-done
+-echo "Set up and booted in $((SECONDS - start)) s"
+-systemctl --user is-active android-app-support-setup.service && fail "the setup unit is still running after the Pixel booted"
++pixel_set_up
+ 
+ step "What the Pixel is"
+ serial=$(android-app-support status | jq -r .serial)
+diff --git a/tools/android-app-trial/Cargo.toml b/tools/android-app-trial/Cargo.toml
+new file mode 100644
+index 00000000..711f3ea2
+--- /dev/null
++++ b/tools/android-app-trial/Cargo.toml
+@@ -0,0 +1,19 @@
++[package]
++name = "android-app-trial"
++version = "0.1.0"
++edition = "2024"
++publish = false
++description = "Opens Android apps in LosOS's virtual Pixel, and says which show something"
++
++[dependencies]
++serde = { version = "1", features = ["derive"] }
++serde_json = "1"
++
++[lints.rust]
++unsafe_code = "forbid"
++
++[lints.clippy]
++all = { level = "deny", priority = -1 }
++pedantic = { level = "deny", priority = -1 }
++perf = { level = "deny", priority = -1 }
++too_many_lines = "deny"
+diff --git a/tools/android-app-trial/build b/tools/android-app-trial/build
+new file mode 100755
+index 00000000..dedfe610
+--- /dev/null
++++ b/tools/android-app-trial/build
+@@ -0,0 +1,28 @@
++#!/bin/sh
++# Build android-app-trial and losos-catalogues on a runner into OUT.
++#
++#   tools/android-app-trial/build OUT [test]
++#
++# As in proxy/build.sh, the workspace is cut down to these members: Cargo
++# would first fetch the git dependencies of all the others. Cargo.lock keeps
++# its versions. With `test`, android-app-trial's tests run as well.
++set -eu
++
++out=${1:?usage: tools/android-app-trial/build OUT [test]}
++mkdir -p "$out"
++out=$(CDPATH='' cd -- "$out" && pwd)
++here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
++root=$here/../..
++part=$(mktemp -d)
++mkdir -p "$part/tools/android-app-trial" "$part/src/losos-catalogues"
++sed '/^members = \[$/,/^]$/c members = ["tools/android-app-trial", "src/losos-catalogues"]' \
++  "$root/Cargo.toml" > "$part/Cargo.toml"
++cp "$root/Cargo.lock" "$root/clippy.toml" "$part/"
++cp -R "$here/Cargo.toml" "$here/src" "$part/tools/android-app-trial/"
++cp -R "$root/src/losos-catalogues/Cargo.toml" "$root/src/losos-catalogues/src" "$part/src/losos-catalogues/"
++cd "$part"
++if [ "${2:-}" = test ]; then
++  cargo test --quiet -p android-app-trial >&2
++fi
++cargo build --quiet --release
++cp target/release/android-app-trial target/release/losos-catalogues "$out/"
+diff --git a/tools/android-app-trial/run b/tools/android-app-trial/run
+new file mode 100755
+index 00000000..5e514a97
+--- /dev/null
++++ b/tools/android-app-trial/run
+@@ -0,0 +1,30 @@
++#!/usr/bin/env bash
++# Set the virtual Pixel up as a person does and open apps in it, on a CI
++# runner with KVM (docs/android-app-trial.md).
++#
++#   tools/android-app-trial/run KIT OUT SOURCE/ID...
++#
++# KIT has the programs tools/android-app-trial/build makes and, in lists/,
++# what `losos-catalogues fetch` wrote. OUT gets a result, a picture for each
++# opening and the logs. Needs what tools/android-pixel.sh does, and
++# ImageMagick and xdotool.
++set -euo pipefail
++
++kit=$(realpath "${1:?usage: android-app-trial/run KIT OUT SOURCE/ID...}")
++out=$(realpath -m "${2:?usage: android-app-trial/run KIT OUT SOURCE/ID...}")
++shift 2
++mkdir -p "$out/results"
++cd "$(dirname "$(realpath "$0")")/../.."
++. tools/android-pixel.sh
++
++pixel_build
++trap pixel_journal EXIT
++pixel_set_up
++
++export ADB_SERVER_SOCKET=localfilesystem:$XDG_RUNTIME_DIR/android-app-support-adb
++# losos-catalogues reads its lists here.
++export STATE_DIRECTORY=$kit/lists PATH=$kit:$PATH
++step "Opening $# apps"
++android-app-trial try "$kit/lists" "$out/results" "$@"
++android-app-support stop
++kill "$xvfb" 2> /dev/null || true
+diff --git a/tools/android-app-trial/src/main.rs b/tools/android-app-trial/src/main.rs
+new file mode 100644
+index 00000000..fab5a044
+--- /dev/null
++++ b/tools/android-app-trial/src/main.rs
+@@ -0,0 +1,53 @@
++//! Opens Android apps in the virtual Pixel as LosOS opens them, in CI
++//! (docs/android-app-trial.md).
++//!
++//! `plan` picks the most downloaded apps and divides them over jobs, `try`
++//! opens one job's and `report` puts the jobs' results together.
++
++mod phone;
++mod plan;
++mod popular;
++mod program;
++mod report;
++mod result;
++mod store;
++mod trial;
++mod window;
++
++use std::{error::Error, path::Path, process::ExitCode};
++
++/// Every failure here ends the job, and only has to be read.
++type Failure = Box<dyn Error + Send + Sync>;
++
++fn run(args: &[&str]) -> Result<(), Failure> {
++    match args {
++        ["plan", counts, lists, count, jobs, others @ ..] => {
++            let popular = popular::Popular::read(Path::new(counts), Path::new(lists))?;
++            let apps = popular.first(count.parse()?, others);
++            println!("{}", plan::Plan::divide(&apps, jobs.parse()?)?);
++            Ok(())
++        }
++        ["try", lists, out, apps @ ..] if !apps.is_empty() => {
++            trial::Stage::set(Path::new(lists), Path::new(out))?.open(apps)
++        }
++        ["report", results, out] => report::Report::read(Path::new(results))?.write(Path::new(out)),
++        _ => Err(
++            "usage: android-app-trial plan COUNTS LISTS COUNT JOBS [SOURCE/ID...]\n\
++             \x20      android-app-trial try LISTS OUT SOURCE/ID...\n\
++             \x20      android-app-trial report RESULTS OUT"
++                .into(),
++        ),
++    }
++}
++
++fn main() -> ExitCode {
++    let args: Vec<String> = std::env::args().skip(1).collect();
++    let args: Vec<&str> = args.iter().map(String::as_str).collect();
++    match run(&args) {
++        Ok(()) => ExitCode::SUCCESS,
++        Err(failure) => {
++            eprintln!("android-app-trial: {failure}");
++            ExitCode::FAILURE
++        }
++    }
++}
+diff --git a/tools/android-app-trial/src/phone.rs b/tools/android-app-trial/src/phone.rs
+new file mode 100644
+index 00000000..c5c2994f
+--- /dev/null
++++ b/tools/android-app-trial/src/phone.rs
+@@ -0,0 +1,187 @@
++//! The virtual Pixel, through `adb` and LosOS's own programs.
++
++use std::{
++    collections::HashSet,
++    process::{Child, Command, Stdio},
++};
++
++use crate::{Failure, program::Program};
++
++pub struct Phone {
++    serial: String,
++}
++
++/// How an install went.
++#[derive(Debug, Eq, PartialEq)]
++pub enum Install {
++    /// The app is on the phone, under this package.
++    Done(String),
++    /// Android refused it, and why.
++    Refused(String),
++    /// There is nothing to open: it was not downloaded, or has no icon.
++    NotGot(String),
++}
++
++impl Phone {
++    /// The Pixel, which has to be running.
++    pub fn running() -> Result<Self, Failure> {
++        let status = Program::output(Command::new("android-app-support").arg("status"))?;
++        let status: serde_json::Value = serde_json::from_slice(&status)?;
++        match (status["state"].as_str(), status["serial"].as_str()) {
++            (Some("running"), Some(serial)) => Ok(Self {
++                serial: serial.to_owned(),
++            }),
++            _ => Err(format!("the Pixel is not running: {status}").into()),
++        }
++    }
++
++    pub fn shell(&self, args: &[&str]) -> Result<String, Failure> {
++        let mut adb = Command::new("adb");
++        Program::text(adb.args(["-s", &self.serial, "shell"]).args(args))
++            .map(|out| out.replace('\r', ""))
++    }
++
++    /// The packages people installed, `package:` before each.
++    fn packages(&self) -> Result<HashSet<String>, Failure> {
++        let list = self.shell(&["pm", "list", "packages", "-3"])?;
++        let names = list
++            .lines()
++            .filter_map(|line| line.strip_prefix("package:"));
++        Ok(names.map(str::to_owned).collect())
++    }
++
++    /// Installs `SOURCE/ID` as the Store does.
++    pub fn install(&self, app: &str) -> Result<Install, Failure> {
++        let (source, id) = app.split_once('/').ok_or("an app is SOURCE/ID")?;
++        let before = self.packages()?;
++        let out = Command::new("losos-catalogues")
++            .args(["install", source, id])
++            .output()?;
++        let said = String::from_utf8_lossy(&out.stderr);
++        let why = said.trim().lines().last().unwrap_or_default();
++        if !out.status.success() {
++            return Ok(Install::failed(why));
++        }
++        let new = self.packages()?.difference(&before).next().cloned();
++        let Some(package) = new else {
++            return Ok(Install::NotGot("nothing new is on the phone".to_owned()));
++        };
++        if self.has_icon(&package)? {
++            return Ok(Install::Done(package));
++        }
++        self.remove(&package)?;
++        let why = "it has no icon to open it with, as an add-on hasn't";
++        Ok(Install::NotGot(why.to_owned()))
++    }
++
++    /// Whether the phone's home screen would show `package`.
++    fn has_icon(&self, package: &str) -> Result<bool, Failure> {
++        let launcher = "android.intent.category.LAUNCHER";
++        let ask = [
++            "cmd",
++            "package",
++            "resolve-activity",
++            "--brief",
++            "-c",
++            launcher,
++            package,
++        ];
++        let activity = self.shell(&ask)?;
++        Ok(activity
++            .lines()
++            .last()
++            .is_some_and(|line| line.contains('/')))
++    }
++
++    /// The version of `package` that is installed, as its maker writes it.
++    pub fn version(&self, package: &str) -> Result<String, Failure> {
++        let dump = self.shell(&["dumpsys", "package", package])?;
++        let mut lines = dump.lines().map(str::trim);
++        let version = lines.find_map(|line| line.strip_prefix("versionName="));
++        Ok(version.unwrap_or_default().to_owned())
++    }
++
++    /// Opens `package` in a window of its own, as its icon does.
++    pub fn open(package: &str) -> Result<Child, Failure> {
++        let mut run = Command::new("android-app-support");
++        run.args(["run", package])
++            .stdin(Stdio::null())
++            .stdout(Stdio::null())
++            .stderr(Stdio::null());
++        Ok(run.spawn()?)
++    }
++
++    pub fn is_alive(&self, package: &str) -> bool {
++        // pidof fails when there is no such process.
++        self.shell(&["pidof", package])
++            .is_ok_and(|pids| !pids.is_empty())
++    }
++
++    pub fn forget_log(&self) -> Result<(), Failure> {
++        self.shell(&["logcat", "-c"]).map(drop)
++    }
++
++    /// What the log says about why `package` ended or shows nothing.
++    pub fn said(&self, package: &str) -> Vec<String> {
++        let log = self.shell(&["logcat", "-d", "-v", "brief"]);
++        let log = log.unwrap_or_default();
++        let marks = [
++            "AndroidRuntime",
++            "am_crash",
++            "FATAL",
++            "UnsatisfiedLink",
++            "DEBUG",
++        ];
++        let mut said: Vec<String> = log
++            .lines()
++            .filter(|line| {
++                let error = line.starts_with("E/") || line.starts_with("F/");
++                error && (line.contains(package) || marks.iter().any(|mark| line.contains(mark)))
++            })
++            .take(12)
++            .map(|line| line.chars().take(300).collect())
++            .collect();
++        if self.hides(package) {
++            said.push("Its window is marked secure, so Android draws it black here.".to_owned());
++        }
++        said
++    }
++
++    /// Whether the app forbids pictures of its window. Such a window is
++    /// black on a display that isn't the phone's own.
++    fn hides(&self, package: &str) -> bool {
++        let windows = self.shell(&["dumpsys", "window", "windows"]);
++        let windows = windows.unwrap_or_default();
++        let mut parts = windows.split("Window #");
++        parts.any(|window| window.contains(package) && window.contains(" SECURE "))
++    }
++
++    /// Leaves the phone as it was before `package` came.
++    pub fn remove(&self, package: &str) -> Result<(), Failure> {
++        self.shell(&["am", "force-stop", package])?;
++        self.shell(&["pm", "uninstall", package]).map(drop)
++    }
++}
++
++impl Install {
++    /// losos-catalogues' own words: what Android refused starts like this.
++    fn failed(why: &str) -> Self {
++        match why.strip_prefix("Android did not take it: ") {
++            Some(why) => Self::Refused(why.to_owned()),
++            None => Self::NotGot(why.to_owned()),
++        }
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn a_download_that_failed_says_nothing_of_the_app() {
++        let refused = Install::failed("Android did not take it: no such ABI");
++        assert_eq!(refused, Install::Refused("no such ABI".to_owned()));
++        let offline = Install::failed("f-droid.org could not be reached: timeout");
++        assert!(matches!(offline, Install::NotGot(_)));
++    }
++}
+diff --git a/tools/android-app-trial/src/plan.rs b/tools/android-app-trial/src/plan.rs
+new file mode 100644
+index 00000000..1c335c97
+--- /dev/null
++++ b/tools/android-app-trial/src/plan.rs
+@@ -0,0 +1,53 @@
++//! Which app is opened in which of CI's jobs.
++
++use serde::Serialize;
++
++use crate::Failure;
++
++/// A job of the matrix.
++#[derive(Debug, Serialize)]
++struct Job {
++    number: usize,
++    apps: String,
++}
++
++pub struct Plan;
++
++impl Plan {
++    /// The matrix. Each job takes every so-manieth app, so that none has all
++    /// the large ones.
++    pub fn divide(apps: &[String], jobs: usize) -> Result<String, Failure> {
++        let jobs = jobs.clamp(1, apps.len().max(1));
++        let matrix: Vec<Job> = (0..jobs)
++            .map(|first| {
++                let apps = apps.iter().skip(first).step_by(jobs);
++                let apps: Vec<&str> = apps.map(String::as_str).collect();
++                Job {
++                    number: first + 1,
++                    apps: apps.join(" "),
++                }
++            })
++            .filter(|job| !job.apps.is_empty())
++            .collect();
++        if matrix.is_empty() {
++            return Err("there are no apps".into());
++        }
++        Ok(serde_json::json!({ "include": matrix }).to_string())
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn every_app_is_in_one_job() {
++        let apps = ["a", "b", "c"].map(str::to_owned);
++        let matrix = Plan::divide(&apps, 2).unwrap();
++        assert_eq!(
++            matrix,
++            r#"{"include":[{"apps":"a c","number":1},{"apps":"b","number":2}]}"#
++        );
++        assert!(Plan::divide(&[], 3).is_err());
++    }
++}
+diff --git a/tools/android-app-trial/src/popular.rs b/tools/android-app-trial/src/popular.rs
+new file mode 100644
+index 00000000..718b19d8
+--- /dev/null
++++ b/tools/android-app-trial/src/popular.rs
+@@ -0,0 +1,129 @@
++//! Which apps people download most, as F-Droid and `IzzyOnDroid` count them
++//! in public. Neither says who downloaded what.
++
++use std::{
++    collections::{BTreeMap, HashMap, HashSet},
++    fs,
++    path::Path,
++};
++
++use serde::Deserialize;
++
++use crate::Failure;
++
++/// A week of one of F-Droid's servers.
++#[derive(Deserialize)]
++struct Week {
++    paths: HashMap<String, Hits>,
++}
++
++#[derive(Deserialize)]
++struct Hits {
++    hits: u64,
++}
++
++/// Each store's apps, the most downloaded first.
++pub struct Popular {
++    stores: Vec<Vec<String>>,
++}
++
++impl Popular {
++    /// From `counts`, which has F-Droid's weeks in `fdroid/` and
++    /// `IzzyOnDroid`'s in `izzy.json`, for the apps that are in `lists`, the
++    /// folder losos-catalogues writes.
++    pub fn read(counts: &Path, lists: &Path) -> Result<Self, Failure> {
++        let mut fdroid: BTreeMap<String, u64> = BTreeMap::new();
++        for week in fs::read_dir(counts.join("fdroid"))? {
++            let week: Week = serde_json::from_slice(&fs::read(week?.path())?)?;
++            for (path, count) in week.paths {
++                if let Some(package) = Self::package(&path) {
++                    *fdroid.entry(package.to_owned()).or_default() += count.hits;
++                }
++            }
++        }
++        let izzy = serde_json::from_slice(&fs::read(counts.join("izzy.json"))?)?;
++        Ok(Self {
++            stores: vec![
++                Self::ranked("fdroid", &fdroid, &Self::listed(lists, "fdroid")?),
++                Self::ranked("izzy", &izzy, &Self::listed(lists, "izzy")?),
++            ],
++        })
++    }
++
++    /// `/repo/org.example_12.apk` is version code 12 of org.example.
++    fn package(path: &str) -> Option<&str> {
++        let name = path.strip_prefix("/repo/")?.strip_suffix(".apk")?;
++        let (package, code) = name.rsplit_once('_')?;
++        code.bytes().all(|b| b.is_ascii_digit()).then_some(package)
++    }
++
++    /// The apps a store has a version of for the Pixel.
++    fn listed(lists: &Path, source: &str) -> Result<HashSet<String>, Failure> {
++        let path = lists.join(source).join("installers.json");
++        let apps: HashMap<String, serde_json::Value> = serde_json::from_slice(&fs::read(path)?)?;
++        Ok(apps.into_keys().collect())
++    }
++
++    fn ranked(
++        source: &str,
++        counts: &BTreeMap<String, u64>,
++        listed: &HashSet<String>,
++    ) -> Vec<String> {
++        let mut apps: Vec<(&String, &u64)> = counts
++            .iter()
++            .filter(|(package, _)| listed.contains(*package))
++            .collect();
++        apps.sort_by_key(|(_, count)| std::cmp::Reverse(**count));
++        let ids = apps.into_iter();
++        ids.map(|(package, _)| format!("{source}/{package}"))
++            .collect()
++    }
++
++    /// `others`, then the first of each store in turn until there are
++    /// `count`. An app that two stores have is taken once.
++    pub fn first(&self, count: usize, others: &[&str]) -> Vec<String> {
++        let mut apps: Vec<String> = others.iter().map(|app| (*app).to_owned()).collect();
++        let mut packages = HashSet::new();
++        let most = self.stores.iter().map(Vec::len).max().unwrap_or(0);
++        for place in 0..most {
++            for app in self.stores.iter().filter_map(|store| store.get(place)) {
++                let package = app.split_once('/').map_or("", |(_, package)| package);
++                if apps.len() < count && packages.insert(package) {
++                    apps.push(app.clone());
++                }
++            }
++        }
++        apps
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn a_download_names_its_app() {
++        let package = Popular::package("/repo/org.a_b.c_1022.apk");
++        assert_eq!(package, Some("org.a_b.c"));
++        for other in ["/F-Droid.apk", "/repo/index-v2.json", "/repo/a_b.apk"] {
++            assert_eq!(Popular::package(other), None);
++        }
++    }
++
++    #[test]
++    fn the_stores_take_turns_and_an_app_is_taken_once() {
++        let counts = |apps: &[(&str, u64)]| -> BTreeMap<String, u64> {
++            apps.iter().map(|(id, n)| ((*id).to_owned(), *n)).collect()
++        };
++        let listed = ["a", "b", "c"].map(str::to_owned).into();
++        let popular = Popular {
++            stores: vec![
++                Popular::ranked("fdroid", &counts(&[("a", 1), ("b", 9), ("x", 99)]), &listed),
++                Popular::ranked("izzy", &counts(&[("b", 9), ("c", 1)]), &listed),
++            ],
++        };
++        let apps = popular.first(4, &["play/z"]);
++        assert_eq!(apps, ["play/z", "fdroid/b", "fdroid/a", "izzy/c"]);
++        assert_eq!(popular.first(2, &["play/z"]).len(), 2);
++    }
++}
+diff --git a/tools/android-app-trial/src/program.rs b/tools/android-app-trial/src/program.rs
+new file mode 100644
+index 00000000..c8f347d2
+--- /dev/null
++++ b/tools/android-app-trial/src/program.rs
+@@ -0,0 +1,31 @@
++//! Other programs, and what they say.
++
++use std::process::Command;
++
++use crate::Failure;
++
++/// Runs programs to their end.
++pub struct Program;
++
++impl Program {
++    /// What it prints, when it does well.
++    pub fn output(command: &mut Command) -> Result<Vec<u8>, Failure> {
++        let out = command
++            .output()
++            .map_err(|error| format!("{}: {error}", command.get_program().display()))?;
++        if out.status.success() {
++            return Ok(out.stdout);
++        }
++        let said = String::from_utf8_lossy(&out.stderr);
++        let said: Vec<_> = said.lines().rev().take(3).collect();
++        let said: Vec<_> = said.into_iter().rev().collect();
++        Err(format!("{command:?}: {} {}", out.status, said.join(" / ")).into())
++    }
++
++    /// The same, as text without the last line's end.
++    pub fn text(command: &mut Command) -> Result<String, Failure> {
++        Ok(String::from_utf8(Self::output(command)?)?
++            .trim_end()
++            .to_owned())
++    }
++}
+diff --git a/tools/android-app-trial/src/report.rs b/tools/android-app-trial/src/report.rs
+new file mode 100644
+index 00000000..9cd4b6ab
+--- /dev/null
++++ b/tools/android-app-trial/src/report.rs
+@@ -0,0 +1,144 @@
++//! All jobs' results: the Store's file, everything as one file, and a page.
++
++use std::{collections::BTreeMap, fmt::Write as _, fs, path::Path};
++
++use crate::{
++    Failure,
++    result::{Outcome, Trial},
++    store::Store,
++};
++
++pub struct Report {
++    trials: Vec<Trial>,
++}
++
++impl Report {
++    /// Every `.json` in a folder.
++    pub fn read(folder: &Path) -> Result<Self, Failure> {
++        let mut trials = Vec::new();
++        for entry in fs::read_dir(folder)? {
++            let path = entry?.path();
++            if path.extension().is_some_and(|ending| ending == "json") {
++                let trial: Trial = serde_json::from_slice(&fs::read(&path)?)?;
++                trials.push(trial);
++            }
++        }
++        trials.sort_by(|a, b| a.app.cmp(&b.app));
++        Ok(Self { trials })
++    }
++
++    pub fn write(&self, out: &Path) -> Result<(), Failure> {
++        fs::create_dir_all(out)?;
++        fs::write(out.join("results.json"), serde_json::to_vec(&self.trials)?)?;
++        fs::write(
++            out.join("apps.json"),
++            serde_json::to_vec(&Store::of(&self.trials))?,
++        )?;
++        fs::write(out.join("report.md"), self.page()?)?;
++        Ok(())
++    }
++
++    fn page(&self) -> Result<String, Failure> {
++        let mut by: BTreeMap<Outcome, Vec<&Trial>> = BTreeMap::new();
++        for trial in &self.trials {
++            by.entry(trial.outcome()).or_default().push(trial);
++        }
++        let count = |outcome| by.get(&outcome).map_or(0, Vec::len);
++        let tested = self.trials.len() - count(Outcome::Untested);
++        let mut page = String::new();
++        writeln!(
++            page,
++            "{} of {tested} apps open in the virtual Pixel. {} more could not be tried.\n",
++            count(Outcome::Opened),
++            count(Outcome::Untested),
++        )?;
++        for (outcome, trials) in &by {
++            writeln!(page, "## {}: {}\n", outcome.words(), trials.len())?;
++            writeln!(
++                page,
++                "| App | Version | The log says |\n| --- | --- | --- |"
++            )?;
++            for trial in trials {
++                let said = if trial.wavers() {
++                    "opened at the second try".to_owned()
++                } else {
++                    Self::said(trial)
++                };
++                let version = Self::plain(&trial.version, 20);
++                writeln!(
++                    page,
++                    "| {} | {version} | {said} |",
++                    Self::plain(&trial.app, 80)
++                )?;
++            }
++            writeln!(page)?;
++        }
++        Ok(page)
++    }
++
++    /// The first thing the log says. That is a stranger's text: no part of
++    /// it may be a link, a picture or a cell's end.
++    fn said(trial: &Trial) -> String {
++        let last = trial.openings.last();
++        let line = last.and_then(|opening| opening.said.first());
++        let kept = line.map_or("", String::as_str).chars().take(160);
++        let kept: String = kept
++            .filter(|c| !c.is_control() && *c != '`' && *c != '|')
++            .collect();
++        if kept.is_empty() {
++            kept
++        } else {
++            format!("`{kept}`")
++        }
++    }
++
++    fn plain(text: &str, most: usize) -> String {
++        let kept = text.chars().take(most);
++        kept.filter(|c| c.is_alphanumeric() || ".-+_/ ".contains(*c))
++            .collect()
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use crate::result::Opening;
++
++    fn trial(app: &str, version: &str, outcomes: &[Outcome]) -> Trial {
++        let openings = outcomes.iter().map(|&outcome| Opening {
++            outcome,
++            seconds: 1,
++            said: vec!["it says | `[a](http://b)`".to_owned()],
++        });
++        Trial {
++            app: app.to_owned(),
++            package: String::new(),
++            version: version.to_owned(),
++            install_seconds: 1,
++            openings: openings.collect(),
++        }
++    }
++
++    #[test]
++    fn the_stores_file_has_only_what_is_known() {
++        let trials = [
++            trial("fdroid/a", "1", &[Outcome::Opened]),
++            trial("izzy/b", "2", &[Outcome::Ended, Outcome::Ended]),
++            trial("play/c", "3", &[Outcome::Untested]),
++            trial("fdroid/d", "4", &[Outcome::Empty, Outcome::Opened]),
++        ];
++        let store = serde_json::to_string(&Store::of(&trials)).unwrap();
++        assert_eq!(
++            store,
++            r#"{"platform":"android","apps":{"fdroid/a":{"version":"1","works":true},"fdroid/d":{"version":"4","works":true},"izzy/b":{"version":"2","works":false,"why":"closes by itself"}}}"#
++        );
++        let page = Report {
++            trials: trials.to_vec(),
++        }
++        .page()
++        .unwrap();
++        assert!(page.starts_with("2 of 3 apps open"), "{page}");
++        assert!(page.contains("| izzy/b | 2 | `it says  [a](http://b)` |"));
++        assert!(page.contains("| fdroid/d | 4 | opened at the second try |"));
++    }
++}
+diff --git a/tools/android-app-trial/src/result.rs b/tools/android-app-trial/src/result.rs
+new file mode 100644
+index 00000000..8a5707b9
+--- /dev/null
++++ b/tools/android-app-trial/src/result.rs
+@@ -0,0 +1,67 @@
++//! What an app's openings came to.
++
++use serde::{Deserialize, Serialize};
++
++#[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
++#[serde(rename_all = "kebab-case")]
++pub enum Outcome {
++    /// It drew a window, which stayed.
++    Opened,
++    /// Its window stayed empty.
++    Empty,
++    /// It ran on without a window.
++    NoWindow,
++    /// It ended by itself.
++    Ended,
++    /// Android refused to install it.
++    Refused,
++    /// It could not be downloaded or has no icon, so nothing is known.
++    Untested,
++}
++
++impl Outcome {
++    /// The words tools/app-trial has for these too, which the Store shows
++    /// and losos-flatpak-app-results checks.
++    pub const fn words(self) -> &'static str {
++        match self {
++            Self::Opened => "opens",
++            Self::Empty => "shows an empty window",
++            Self::NoWindow => "shows no window",
++            Self::Ended => "closes by itself",
++            Self::Refused => "doesn't install",
++            Self::Untested => "was not tried",
++        }
++    }
++}
++
++/// One opening of an app.
++#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
++pub struct Opening {
++    pub outcome: Outcome,
++    pub seconds: u64,
++    /// What the phone's log says of it, or the install's error.
++    pub said: Vec<String>,
++}
++
++#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
++pub struct Trial {
++    /// `SOURCE/ID`, as the Store has it.
++    pub app: String,
++    pub package: String,
++    pub version: String,
++    pub install_seconds: u64,
++    pub openings: Vec<Opening>,
++}
++
++impl Trial {
++    /// The best of its openings: one that works once can work.
++    pub fn outcome(&self) -> Outcome {
++        let outcomes = self.openings.iter().map(|opening| opening.outcome);
++        outcomes.min().unwrap_or(Outcome::Untested)
++    }
++
++    /// It didn't open every time.
++    pub fn wavers(&self) -> bool {
++        self.outcome() == Outcome::Opened && self.openings.len() > 1
++    }
++}
+diff --git a/tools/android-app-trial/src/store.rs b/tools/android-app-trial/src/store.rs
+new file mode 100644
+index 00000000..22b9357e
+--- /dev/null
++++ b/tools/android-app-trial/src/store.rs
+@@ -0,0 +1,47 @@
++//! The results as the Store reads them: one small file for all apps, in
++//! tools/app-trial's format.
++
++use std::collections::BTreeMap;
++
++use serde::Serialize;
++
++use crate::result::{Outcome, Trial};
++
++/// What the Store says of one version of an app.
++#[derive(Debug, Eq, PartialEq, Serialize)]
++struct Said<'a> {
++    version: &'a str,
++    works: bool,
++    #[serde(skip_serializing_if = "str::is_empty")]
++    why: &'static str,
++}
++
++/// By `SOURCE/ID`: two stores can have different builds of one app. What
++/// could not be tried is left out, as nothing is known of it.
++#[derive(Debug, Eq, PartialEq, Serialize)]
++pub struct Store<'a> {
++    platform: &'static str,
++    apps: BTreeMap<&'a str, Said<'a>>,
++}
++
++impl<'a> Store<'a> {
++    pub fn of(trials: &'a [Trial]) -> Self {
++        let known = trials.iter().filter_map(|trial| {
++            let why = match trial.outcome() {
++                Outcome::Untested => return None,
++                Outcome::Opened => "",
++                failed => failed.words(),
++            };
++            let said = Said {
++                version: &trial.version,
++                works: why.is_empty(),
++                why,
++            };
++            (!trial.version.is_empty()).then_some((trial.app.as_str(), said))
++        });
++        Self {
++            platform: "android",
++            apps: known.collect(),
++        }
++    }
++}
+diff --git a/tools/android-app-trial/src/trial.rs b/tools/android-app-trial/src/trial.rs
+new file mode 100644
+index 00000000..9a409ae7
+--- /dev/null
++++ b/tools/android-app-trial/src/trial.rs
+@@ -0,0 +1,169 @@
++//! Opening one job's apps, one after the other.
++
++use std::{
++    fs,
++    path::{Path, PathBuf},
++    process::Child,
++    thread::sleep,
++    time::{Duration, Instant},
++};
++
++use crate::{
++    Failure,
++    phone::{Install, Phone},
++    result::{Opening, Outcome, Trial},
++    window::Window,
++};
++
++pub struct Stage {
++    phone: Phone,
++    /// The folder losos-catalogues writes.
++    lists: PathBuf,
++    out: PathBuf,
++}
++
++/// What has been seen of an app since it was opened.
++#[derive(Default)]
++struct Seen {
++    window: bool,
++    alive: bool,
++    drawn_since: Option<Instant>,
++}
++
++impl Stage {
++    /// An app has this long to show something.
++    const PATIENCE: Duration = Duration::from_secs(60);
++    /// It then has to go on showing something for this long.
++    const STAYS: Duration = Duration::from_secs(5);
++
++    pub fn set(lists: &Path, out: &Path) -> Result<Self, Failure> {
++        fs::create_dir_all(out)?;
++        Ok(Self {
++            phone: Phone::running()?,
++            lists: lists.to_owned(),
++            out: out.to_owned(),
++        })
++    }
++
++    /// Tries each app, and writes each result as it comes, so that a job
++    /// that ends early leaves what it knows.
++    pub fn open(&self, apps: &[&str]) -> Result<(), Failure> {
++        for app in apps {
++            let trial = self.attempt(app)?;
++            println!("{app} {}: {}", trial.version, trial.outcome().words());
++            fs::write(self.file(app, "json"), serde_json::to_vec_pretty(&trial)?)?;
++        }
++        Ok(())
++    }
++
++    fn file(&self, app: &str, ending: &str) -> PathBuf {
++        self.out.join(format!("{}.{ending}", app.replace('/', "_")))
++    }
++
++    fn attempt(&self, app: &str) -> Result<Trial, Failure> {
++        let since = Instant::now();
++        let mut trial = Trial {
++            app: app.to_owned(),
++            package: String::new(),
++            version: String::new(),
++            install_seconds: 0,
++            openings: Vec::new(),
++        };
++        let installed = self.phone.install(app)?;
++        trial.install_seconds = since.elapsed().as_secs();
++        let (outcome, why) = match installed {
++            Install::Done(package) => {
++                trial.version = self.phone.version(&package)?;
++                // One that fails gets a second try, as the phone may have
++                // been busy with the install before.
++                for second in [false, true] {
++                    let opening = self.once(app, &package, second)?;
++                    let opened = opening.outcome == Outcome::Opened;
++                    trial.openings.push(opening);
++                    if opened {
++                        break;
++                    }
++                }
++                self.phone.remove(&package)?;
++                trial.package = package;
++                return Ok(trial);
++            }
++            Install::Refused(why) => {
++                trial.version = self.listed(app).unwrap_or_default();
++                (Outcome::Refused, why)
++            }
++            Install::NotGot(why) => (Outcome::Untested, why),
++        };
++        trial.openings.push(Opening {
++            outcome,
++            seconds: 0,
++            said: vec![why],
++        });
++        Ok(trial)
++    }
++
++    /// The version that a list has of an app that isn't on the phone.
++    fn listed(&self, app: &str) -> Option<String> {
++        let (source, id) = app.split_once('/')?;
++        let leads = fs::read(self.lists.join(source).join("installers.json")).ok()?;
++        let leads: serde_json::Value = serde_json::from_slice(&leads).ok()?;
++        Some(leads[id]["version"].as_str()?.to_owned())
++    }
++
++    fn once(&self, app: &str, package: &str, second: bool) -> Result<Opening, Failure> {
++        self.phone.forget_log()?;
++        let since = Instant::now();
++        let mut run = Phone::open(package)?;
++        let outcome = self.watch(package, &mut run);
++        let ending = if second { "2.png" } else { "png" };
++        // A picture that can't be taken takes nothing from the result.
++        if let Err(error) = Window::keep(&self.file(app, ending)) {
++            eprintln!("{app}: no picture: {error}");
++        }
++        let said = if outcome == Outcome::Opened {
++            Vec::new()
++        } else {
++            self.phone.said(package)
++        };
++        let _ = run.kill();
++        let _ = run.wait();
++        self.phone.shell(&["am", "force-stop", package])?;
++        Ok(Opening {
++            outcome,
++            seconds: since.elapsed().as_secs(),
++            said,
++        })
++    }
++
++    fn watch(&self, package: &str, run: &mut Child) -> Outcome {
++        let since = Instant::now();
++        let mut seen = Seen::default();
++        while since.elapsed() < Self::PATIENCE + Self::STAYS {
++            sleep(Duration::from_secs(1));
++            let window = Window::of(package);
++            seen.window |= window.is_some();
++            let alive = self.phone.is_alive(package);
++            if seen.alive && !alive {
++                return Outcome::Ended;
++            }
++            seen.alive |= alive;
++            // The desktop's window closes when the app's display is gone.
++            if seen.alive && !matches!(run.try_wait(), Ok(None)) {
++                return Outcome::Ended;
++            }
++            if alive && window.is_some_and(|window| window.drawn()) {
++                let drawn = seen.drawn_since.get_or_insert_with(Instant::now);
++                if drawn.elapsed() >= Self::STAYS {
++                    return Outcome::Opened;
++                }
++            } else {
++                seen.drawn_since = None;
++            }
++        }
++        if seen.window && seen.alive {
++            Outcome::Empty
++        } else {
++            Outcome::NoWindow
++        }
++    }
++}
+diff --git a/tools/android-app-trial/src/window.rs b/tools/android-app-trial/src/window.rs
+new file mode 100644
+index 00000000..31f0bf48
+--- /dev/null
++++ b/tools/android-app-trial/src/window.rs
+@@ -0,0 +1,64 @@
++//! An app's window on the desktop, and whether it shows anything.
++
++use std::process::Command;
++
++use crate::{Failure, program::Program};
++
++pub struct Window {
++    id: String,
++}
++
++impl Window {
++    /// The window `android-app-support run` opened for `package`.
++    pub fn of(package: &str) -> Option<Self> {
++        let class = format!("^android\\.{}$", package.replace('.', "\\."));
++        let args = ["search", "--onlyvisible", "--class", &class];
++        let ids = Program::text(Command::new("xdotool").args(args)).ok()?;
++        let id = ids.lines().next().filter(|id| !id.is_empty())?;
++        Some(Self { id: id.to_owned() })
++    }
++
++    /// Whether anything is drawn in it.
++    pub fn drawn(&self) -> bool {
++        let args = ["-window", &self.id, "-depth", "8", "ppm:-"];
++        // The window may close between the two programs.
++        Program::output(Command::new("import").args(args)).is_ok_and(|ppm| Self::has_picture(&ppm))
++    }
++
++    /// Keeps the whole screen as a picture.
++    pub fn keep(file: &std::path::Path) -> Result<(), Failure> {
++        let mut import = Command::new("import");
++        Program::output(import.args(["-window", "root", "-resize", "50%"]).arg(file)).map(drop)
++    }
++
++    /// Something other than one colour, on at least one pixel in a thousand,
++    /// as tools/app-trial counts it. The picture is a PPM: three lines of
++    /// text, then the pixels.
++    fn has_picture(ppm: &[u8]) -> bool {
++        let header = ppm.iter().enumerate().filter(|(_, byte)| **byte == b'\n');
++        let Some((end, _)) = header.take(3).last() else {
++            return false;
++        };
++        let (pixels, _) = ppm[end + 1..].as_chunks::<3>();
++        let mut sorted = pixels.to_vec();
++        sorted.sort_unstable();
++        let most = sorted.chunk_by(PartialEq::eq).map(<[_]>::len).max();
++        (pixels.len() - most.unwrap_or(0)) * 1000 >= pixels.len().max(1)
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn one_colour_is_no_picture() {
++        let mut ppm = b"P6\n40 25\n255\n".to_vec();
++        ppm.extend([7; 3000]);
++        assert!(!Window::has_picture(&ppm));
++        let end = ppm.len();
++        ppm[end - 1] = 9;
++        assert!(Window::has_picture(&ppm));
++        assert!(!Window::has_picture(b""));
++    }
++}
+diff --git a/tools/android-pixel.sh b/tools/android-pixel.sh
+new file mode 100644
+index 00000000..e2b4ba67
+--- /dev/null
++++ b/tools/android-pixel.sh
+@@ -0,0 +1,87 @@
++# shellcheck shell=bash
++# The virtual Pixel of a person's own, on a CI runner with KVM: the image's own
++# package and user units, under the runner's own systemd user manager, with
++# Xvfb standing in for Xwayland. Read by tools/android-app-support-test and
++# tools/android-app-trial/run, which set `out`, the folder for the logs.
++#
++# Needs: Nix, adb, jq, Xvfb, /dev/kvm, a user manager (loginctl
++# enable-linger), unprivileged user namespaces, and Mesa at
++# /run/opengl-driver.
++# shellcheck disable=SC2154 # out
++
++step() { printf '\n== %s\n' "$*"; }
++fail() {
++  printf '::error::%s\n' "$*"
++  exit 1
++}
++
++pixel_build() {
++  local config=".#nixosConfigurations.losos-desktop-x86_64.config" package units unit file
++  step "Building the image's android-app-support and its user units"
++  package=$(nix build --no-link --print-out-paths .#legacyPackages.x86_64-linux.android-app-support)
++  export PATH=$package/bin:$PATH
++  units=$HOME/.config/systemd/user
++  mkdir -p "$units"
++  for unit in android-app-support.service android-app-support-setup.service android-app-support-apps.service android-app-support-adb.service; do
++    file=$(nix build --no-link --print-out-paths "$config.systemd.user.units.\"$unit\".unit")
++    install -m 0644 "$file/$unit" "$units/$unit"
++  done
++  systemctl --user daemon-reload
++
++  # The desktop's Xwayland, which the emulator draws through with GLX, and
++  # what the user manager would have from xwayland-satellite.
++  export DISPLAY=:99
++  Xvfb "$DISPLAY" -screen 0 1600x1200x24 -nolisten tcp &
++  xvfb=$!
++  sleep 2
++  systemctl --user set-environment DISPLAY="$DISPLAY" ANDROID_APP_SUPPORT_GPU=host \
++    "ANDROID_APP_SUPPORT_EMULATOR_FLAGS=-feature -Vulkan"
++}
++
++# The units' log, kept with the screenshots and, when a step fails, printed
++# here too, since the emulator's own reasons for stopping are only there.
++# The runner's journald may keep a user's log only in the system journal.
++pixel_journal() {
++  local status=$?
++  journalctl --user --no-pager -o short-monotonic -u 'android-app-support*' > "$out/journal.txt" 2>&1 || true
++  if ! grep -q 'android-app-support' "$out/journal.txt"; then
++    # shellcheck disable=SC2024 # the file is the runner user's, as it should be
++    sudo -n journalctl --no-pager -o short-monotonic "_UID=$(id -u)" > "$out/journal.txt" 2>&1 || true
++  fi
++  if [ "$status" -ne 0 ]; then
++    echo "::group::The units' log"
++    # Without leaving out the line the emulator's libunwind writes each
++    # time llvmpipe compiles a shader, which is most of the log on a
++    # runner with no GPU.
++    grep -v '__unw_add_dynamic_fde' "$out/journal.txt" | tail -n 300
++    echo "::endgroup::"
++  fi
++}
++
++pixel_set_up() {
++  local start last status state detail
++  step "Setting Android up, as the Android app does the first time"
++  android-app-support status
++  systemctl --user start android-app-support-setup.service
++  start=$SECONDS
++  last=
++  while :; do
++    status=$(android-app-support status)
++    state=$(jq -r .state <<< "$status")
++    detail=$(jq -r .detail <<< "$status")
++    if [ "$state $detail" != "$last" ]; then
++      printf '[%4ds] %s: %s\n' $((SECONDS - start)) "$state" "$detail"
++      last="$state $detail"
++    fi
++    case $state in
++      running) break ;;
++      failed | unsupported) fail "the setup stopped: $detail" ;;
++    esac
++    [ $((SECONDS - start)) -lt 2400 ] || fail "the setup took more than 40 minutes"
++    sleep 5
++  done
++  echo "Set up and booted in $((SECONDS - start)) s"
++  if systemctl --user is-active android-app-support-setup.service; then
++    fail "the setup unit is still running after the Pixel booted"
++  fi
++}
