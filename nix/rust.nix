@@ -19,6 +19,8 @@ pkgs.rustPlatform.buildRustPackage {
   # The C libraries come from the crates Cargo.lock names, as in `cargo test`;
   # nixpkgs' hook would link its own copies, which may not match the bindings.
   dontCargoUseSystemLibs = true;
+  # Programs that speak TLS read the certificates when they start, in a test too.
+  env.SSL_CERT_FILE = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
   nativeBuildInputs = [
     pkgs.clippy
     pkgs.rustfmt
