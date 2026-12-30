@@ -16,6 +16,8 @@ pub mod minutes;
 pub mod narinfo;
 pub mod registry;
 pub mod route;
+pub mod store;
+mod values;
 
 pub use artifact::Artifact;
 pub use config::{Config, NoRepository};
@@ -27,3 +29,4 @@ pub use minutes::Minutes;
 pub use narinfo::NarInfo;
 pub use registry::{Challenge, Repository};
 pub use route::Route;
+pub use store::{Reply, StoreAddress};

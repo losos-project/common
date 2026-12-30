@@ -4,7 +4,7 @@ use std::{net::TcpListener, thread, time::Duration};
 
 use actix_web::{rt, web::Data};
 use ghcr_cache_core::Config;
-use losos_ghcr_cache::{Cache, Server};
+use losos_ghcr_cache::{Cache, Keeper, Server};
 use reqwest::{Client, Response, redirect::Policy};
 
 use super::{Stub, built_page::BuiltPage};
@@ -13,6 +13,7 @@ use super::{Stub, built_page::BuiltPage};
 pub(crate) struct Proxy {
     address: String,
     client: Client,
+    keeper: Keeper,
 }
 
 impl Proxy {
@@ -21,6 +22,11 @@ impl Proxy {
     }
 
     pub(crate) fn over(registry: &str, redirect: &str) -> Proxy {
+        Proxy::with_store(registry, redirect, "")
+    }
+
+    /// A proxy that keeps its totals in the store at `store`.
+    pub(crate) fn with_store(registry: &str, redirect: &str, store: &str) -> Proxy {
         let config = Config::from_pairs(
             [
                 ("LOSOS_GHCR_CACHE", "ghcr.io/example/system/nix-cache"),
@@ -28,6 +34,7 @@ impl Proxy {
                 ("LOSOS_GHCR_CACHE_UPSTREAM_URL", registry),
                 ("LOSOS_GHCR_CACHE_REGISTRY_TIMEOUT", "1"),
                 ("LOSOS_GHCR_CACHE_REDIRECT", redirect),
+                ("LOSOS_GHCR_CACHE_STORE_URL", store),
             ]
             .map(|(name, value)| (name.to_string(), value.to_string())),
         )
@@ -36,6 +43,7 @@ impl Proxy {
         let address = listener.local_addr().expect("the proxy's address");
         let page = Data::new(BuiltPage::read(address.port()));
         let cache = Data::new(Cache::new(config).expect("a cache"));
+        let keeper = Keeper::new(cache.clone());
         thread::spawn(move || {
             rt::System::new().block_on(async {
                 Server::run(listener, cache, page)
@@ -51,11 +59,16 @@ impl Proxy {
         Proxy {
             address: format!("http://{address}"),
             client,
+            keeper,
         }
     }
 
     pub(crate) fn address(&self) -> &str {
         &self.address
+    }
+
+    pub(crate) async fn save(&self) {
+        self.keeper.save().await;
     }
 
     pub(crate) async fn get(&self, path: &str) -> Response {

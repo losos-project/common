@@ -1,10 +1,12 @@
 //! Asks the proxy's own public address while the settings say so.
 
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 use actix_web::rt;
 use ghcr_cache_core::{Config, KeepAlive};
 use reqwest::{Client, StatusCode};
+
+use crate::clock::Clock;
 
 /// Render, for one, stops a free service after 15 minutes without a request
 /// from outside.
@@ -31,8 +33,7 @@ impl KeepAwake {
         rt::spawn(async move {
             loop {
                 rt::time::sleep(Duration::from_mins(10)).await;
-                let now = SystemTime::now().duration_since(UNIX_EPOCH);
-                self.ask(now.unwrap_or_default().as_secs()).await;
+                self.ask(Clock::now()).await;
             }
         });
     }

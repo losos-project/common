@@ -1,17 +1,12 @@
 //! Settings, parsed once from name/value pairs the caller supplies.
 
-use alloc::{
-    collections::BTreeMap,
-    format,
-    string::{String, ToString},
-};
+use alloc::{format, string::String};
 use core::{
     error::Error,
     fmt::{self, Display, Formatter},
-    str::FromStr,
 };
 
-use crate::{keep_alive::KeepAlive, registry::Repository};
+use crate::{keep_alive::KeepAlive, registry::Repository, store::StoreAddress, values::Values};
 
 /// `LOSOS_GHCR_CACHE` is not set: there is no repository to serve.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -44,6 +39,7 @@ pub struct Config {
     page_dir: String,
     upstream_url: String,
     keep_alive: KeepAlive,
+    store: Option<StoreAddress>,
 }
 
 impl Config {
@@ -55,63 +51,36 @@ impl Config {
     pub fn from_pairs(
         pairs: impl IntoIterator<Item = (String, String)>,
     ) -> Result<Self, NoRepository> {
-        let values: BTreeMap<String, String> = pairs.into_iter().collect();
-        let repository = Self::text_from(&values, "LOSOS_GHCR_CACHE", "");
+        let values = Values::new(pairs);
+        let repository = values.text("LOSOS_GHCR_CACHE", "");
         if repository.is_empty() {
             return Err(NoRepository);
         }
         Ok(Config {
-            host: Self::text_from(&values, "LOSOS_GHCR_CACHE_HOST", "127.0.0.1"),
-            port: Self::number_from(&values, "LOSOS_GHCR_CACHE_PORT", 8787),
-            server_version: Self::text_from(
-                &values,
-                "LOSOS_GHCR_CACHE_SERVER_VERSION",
-                "LosOS-GHCR-Cache/2",
-            ),
+            host: values.text("LOSOS_GHCR_CACHE_HOST", "127.0.0.1"),
+            port: values.number("LOSOS_GHCR_CACHE_PORT", 8787),
+            server_version: values.text("LOSOS_GHCR_CACHE_SERVER_VERSION", "LosOS-GHCR-Cache/2"),
             repository,
-            registry_url: Self::text_from(&values, "LOSOS_GHCR_CACHE_REGISTRY_URL", ""),
-            registry_timeout_secs: Self::number_from(
-                &values,
-                "LOSOS_GHCR_CACHE_REGISTRY_TIMEOUT",
-                10u64,
-            )
-            .max(1),
-            max_lookups: Self::number_from(&values, "LOSOS_GHCR_CACHE_MAX_LOOKUPS", 32usize).max(1),
-            absent_secs: Self::number_from(&values, "LOSOS_GHCR_CACHE_ABSENT_SECONDS", 300),
-            redirect_nars: Self::number_from(&values, "LOSOS_GHCR_CACHE_REDIRECT", 0u8) == 1,
-            store_dir: Self::text_from(&values, "LOSOS_GHCR_CACHE_STORE_DIR", "/nix/store"),
-            priority: Self::text_from(&values, "LOSOS_GHCR_CACHE_PRIORITY", "45"),
-            want_mass_query: Self::text_from(&values, "LOSOS_GHCR_CACHE_WANT_MASS_QUERY", "1"),
-            page_dir: Self::text_from(&values, "LOSOS_GHCR_CACHE_PAGE", ""),
-            upstream_url: Self::text_from(
-                &values,
-                "LOSOS_GHCR_CACHE_UPSTREAM_URL",
-                "https://cache.nixos.org",
-            ),
+            registry_url: values.text("LOSOS_GHCR_CACHE_REGISTRY_URL", ""),
+            registry_timeout_secs: values
+                .number("LOSOS_GHCR_CACHE_REGISTRY_TIMEOUT", 10u64)
+                .max(1),
+            max_lookups: values
+                .number("LOSOS_GHCR_CACHE_MAX_LOOKUPS", 32usize)
+                .max(1),
+            absent_secs: values.number("LOSOS_GHCR_CACHE_ABSENT_SECONDS", 300),
+            redirect_nars: values.number("LOSOS_GHCR_CACHE_REDIRECT", 0u8) == 1,
+            store_dir: values.text("LOSOS_GHCR_CACHE_STORE_DIR", "/nix/store"),
+            priority: values.text("LOSOS_GHCR_CACHE_PRIORITY", "45"),
+            want_mass_query: values.text("LOSOS_GHCR_CACHE_WANT_MASS_QUERY", "1"),
+            page_dir: values.text("LOSOS_GHCR_CACHE_PAGE", ""),
+            upstream_url: values.text("LOSOS_GHCR_CACHE_UPSTREAM_URL", "https://cache.nixos.org"),
             keep_alive: KeepAlive::new(
-                &Self::text_from(&values, "LOSOS_GHCR_CACHE_KEEPALIVE_URL", ""),
-                &Self::text_from(&values, "LOSOS_GHCR_CACHE_KEEPALIVE_HOURS", "0-24"),
+                &values.text("LOSOS_GHCR_CACHE_KEEPALIVE_URL", ""),
+                &values.text("LOSOS_GHCR_CACHE_KEEPALIVE_HOURS", "0-24"),
             ),
+            store: StoreAddress::parse(&values.text("LOSOS_GHCR_CACHE_STORE_URL", "")),
         })
-    }
-
-    fn text_from(values: &BTreeMap<String, String>, key: &str, fallback: &str) -> String {
-        values
-            .get(key)
-            .filter(|value| !value.is_empty())
-            .cloned()
-            .unwrap_or_else(|| fallback.to_string())
-    }
-
-    fn number_from<Value: FromStr>(
-        values: &BTreeMap<String, String>,
-        key: &str,
-        fallback: Value,
-    ) -> Value {
-        values
-            .get(key)
-            .and_then(|value| value.parse::<Value>().ok())
-            .unwrap_or(fallback)
     }
 
     /// The `nix-cache-info` body: store dir, mass query and priority.
@@ -164,6 +133,12 @@ impl Config {
     #[must_use]
     pub fn keep_alive(&self) -> &KeepAlive {
         &self.keep_alive
+    }
+
+    /// Where the totals are kept while the proxy is stopped, if anywhere.
+    #[must_use]
+    pub fn store(&self) -> Option<&StoreAddress> {
+        self.store.as_ref()
     }
 
     /// Seconds one registry request may wait to connect or for bytes.
