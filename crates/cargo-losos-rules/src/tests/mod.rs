@@ -2,6 +2,7 @@
 
 mod args;
 mod baseline;
+mod c_crate;
 mod clippy;
 mod debt;
 mod docs;

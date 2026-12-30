@@ -7,6 +7,7 @@ use anyhow::{Context, Result, bail};
 use crate::args::Args;
 use crate::bare::BareBuild;
 use crate::baseline::Baseline;
+use crate::c_crate::CCrate;
 use crate::clippy::ClippyRun;
 use crate::debt::Debt;
 use crate::docs::DocCommentCheck;
@@ -132,7 +133,11 @@ impl Gate {
                     .with_context(|| format!("cannot read {}", target.src_path().display()))?;
                 roots.push(CrateRoot::new(&text).is_no_std());
             }
-            let mut findings = ManifestCheck::check(&text);
+            let mut findings = ManifestCheck::check(&text, member.calls().is_none());
+            if member.calls().is_some() {
+                let sources = self.workspace.sources(member, self.baseline.exclude())?;
+                findings.extend(CCrate::check(member, &sources));
+            }
             findings.extend(NoStdCheck::check(member, &roots));
             let file = self.workspace.relative(manifest);
             self.report.add(&file, &findings, &self.baseline);
@@ -172,6 +177,9 @@ impl Gate {
             Err(error) => self
                 .report
                 .fail(format!("  {file}: does not parse: {error}")),
+        }
+        if let Some(member) = self.workspace.member_of(path) {
+            CCrate::allow(member, &mut findings);
         }
         self.report.add(&file, &findings, &self.baseline);
         Ok(())
