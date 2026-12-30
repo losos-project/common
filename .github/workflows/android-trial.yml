@@ -6,27 +6,6 @@ on:
 permissions:
   contents: read
 jobs:
-  # Which step of Google Play's refuses, without starting a phone.
-  ask:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false, path: trial }
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false, repository: losos-project/desktop, ref: 96fd0774862bd52bfdcf75248498eba8bcdb22d6, path: desktop }
-      - run: git -C desktop apply --index ../trial/trial.patch
-      - run: tools/android-app-trial/build ../kit
-        working-directory: desktop
-      - run: |
-          mkdir bin; install -m 0755 trial/stand-in bin/android-app-support
-          export PATH=$PWD/bin:$PWD/kit:$PATH FAKE_DEVICE=$PWD/trial/device.txt
-          for lang in sk_SK.UTF-8 en_US.UTF-8; do
-            for app in org.mozilla.firefox sk.slsp.georgego air.org.edupage; do
-              echo "== $lang $app"
-              LANG=$lang losos-catalogues install play "$app" 2>&1 | grep -v '^Downloading' || true
-            done
-          done
   trial:
     runs-on: ubuntu-24.04
     timeout-minutes: 75
@@ -46,7 +25,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false, path: trial }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false, repository: losos-project/desktop, ref: 96fd0774862bd52bfdcf75248498eba8bcdb22d6, path: desktop }
+        with: { persist-credentials: false, repository: losos-project/desktop, ref: 6ff1829a21408bfe4baebc35422537ee86fbee59, path: desktop }
       - run: git -C desktop apply --index ../trial/trial.patch
       - name: Build the programs and get the lists
         working-directory: desktop
