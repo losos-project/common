@@ -1,0 +1,13 @@
+# One workspace for every crate, each under crates/.
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+edition = "2024"
+license = "AGPL-3.0-or-later"
+publish = false
+
+# Clippy's lints are not here: `cargo losos-rules --clippy` holds them.
+[workspace.lints.rust]
+unsafe_code = "forbid"

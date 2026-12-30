@@ -1,0 +1,45 @@
+# The checks every repository of this family has: rustfmt, the code rules,
+# clippy and the tests over its Cargo workspace, the line limit, the
+# TypeScript rules and the formatting of its Nix files. The flake exposes it
+# as `lib.codeChecks`, so a repository gets all of them from its flake input:
+#
+#   checks.x86_64-linux = common.lib.codeChecks { inherit pkgs; src = self; };
+{ common }:
+{
+  pkgs,
+  src,
+  # The `cargo losos-rules` to run.
+  lososRules ? "cargo losos-rules",
+  # Clippy's runs: which crates, and which target if not this machine's.
+  clippy ? [ "--workspace --all-targets" ],
+}:
+let
+  inherit (pkgs.stdenv.hostPlatform) system;
+  usesPackage = lososRules == "cargo losos-rules";
+in
+pkgs.lib.optionalAttrs (builtins.pathExists "${src}/Cargo.lock") {
+  rust = import ./rust.nix {
+    inherit
+      pkgs
+      src
+      lososRules
+      clippy
+      ;
+    tools = pkgs.lib.optional usesPackage common.packages.${system}.cargo-losos-rules;
+  };
+}
+// {
+  line-limit = import ../tools/check-lines {
+    inherit pkgs;
+    self = src;
+  };
+  code-rules = import ../tools/check-rules {
+    inherit pkgs;
+    self = src;
+  };
+  format = pkgs.runCommand "format" { nativeBuildInputs = [ pkgs.nixfmt-tree ]; } ''
+    cp -r ${src} tree && chmod -R u+w tree && cd tree
+    treefmt --tree-root=. --ci
+    touch $out
+  '';
+}

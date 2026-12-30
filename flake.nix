@@ -65,6 +65,15 @@
       # its credits and the palette (modules/branding/brand.nix).
       lib.branding = import ./modules/branding/brand.nix;
 
+      # The checks a repository of this family runs over its own source.
+      lib.codeChecks = import ./nix/code-checks.nix { common = self; };
+
+      # `nix flake init -t`: a new repository with those checks and CI.
+      templates.default = {
+        path = ./template;
+        description = "A repository with common's code rules, Clippy lints and CI";
+      };
+
       # The command and daemon of modules/system-control, for a system that
       # wants them without the module.
       packages = forAllSystems (pkgs: {
@@ -97,18 +106,21 @@
           ) self.nixosModules;
         in
         moduleChecks
-        // nixpkgs.lib.optionalAttrs (builtins.pathExists ./Cargo.lock) {
-          rust = import ./nix/rust.nix { inherit pkgs self; };
+        // self.lib.codeChecks {
+          inherit pkgs;
+          src = self;
+          # Built from this tree, not from a flake input.
+          lososRules = "cargo run --quiet --offline -p cargo-losos-rules -- losos-rules";
+          # The plugin SDK and the `wasm` feature of losos-mdx and
+          # losos-sheets-core have code that exists only on wasm32.
+          clippy = [
+            "--workspace --all-targets"
+            "-p losos-plugin --target wasm32-unknown-unknown"
+            "-p losos-mdx --features wasm --target wasm32-unknown-unknown"
+            "-p losos-sheets-core --features wasm --target wasm32-unknown-unknown"
+          ];
         }
-        // {
-          line-limit = import ./tools/check-lines { inherit pkgs self; };
-          code-rules = import ./tools/check-rules { inherit pkgs self; };
-          format = pkgs.runCommand "format" { nativeBuildInputs = [ pkgs.nixfmt-tree ]; } ''
-            cp -r ${self} tree && chmod -R u+w tree && cd tree
-            treefmt --tree-root=. --ci
-            touch $out
-          '';
-        }
+        // import ./tools/start/checks.nix { inherit pkgs self; }
       );
     };
 }

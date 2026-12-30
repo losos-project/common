@@ -72,6 +72,28 @@ dependencies pinned to a commit:
 losos-edge-path = { git = "https://github.com/losos-project/common", rev = "<commit>" }
 ```
 
+For its checks alone (rustfmt, the code rules, Clippy, tests, the line limit
+and Nix formatting over your own source):
+
+```nix
+checks.x86_64-linux = common.lib.codeChecks { inherit pkgs; src = self; };
+```
+
+## A new repository
+
+"Use this template" on GitHub copies this whole repository. Its CI passes as
+it is, and the workflows that publish images and pages do nothing in the copy.
+In a clone of it run
+
+```sh
+bun tools/start/start.ts my-program
+```
+
+That removes the shared crates and modules, which a repository takes from here
+as a flake input, and leaves the files of [`template`](template): a flake with
+the checks, CI, the rules and an example crate. `nix flake init -t
+github:losos-project/common` puts the same files into an empty folder.
+
 ## Working on it
 
 ```sh
