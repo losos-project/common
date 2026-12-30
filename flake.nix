@@ -70,6 +70,7 @@
       packages = forAllSystems (pkgs: {
         losos-system = pkgs.callPackage ./nix/system.nix { };
         cargo-losos-rules = pkgs.callPackage ./nix/cargo-losos-rules.nix { };
+        losos-ghcr-cache = pkgs.callPackage ./nix/ghcr-cache.nix { };
         losos-sign-iso = pkgs.callPackage ./tools/sign-iso { };
         losos-ringtone = import ./modules/branding/ringtone { inherit pkgs; };
         ci-image = pkgs.callPackage ./nix/ci-image.nix { };
