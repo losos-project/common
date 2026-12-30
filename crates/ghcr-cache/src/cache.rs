@@ -123,6 +123,13 @@ impl Cache {
         Ok(published)
     }
 
+    /// Remembers an artifact a list names, as if it had been looked up.
+    pub(crate) fn know(&self, hash: &str, artifact: Artifact, seconds: u64) {
+        let now = self.now();
+        self.index()
+            .remember(hash, Some(Arc::new(artifact)), now, now + seconds);
+    }
+
     /// The bytes of a published NAR. An address in the registry's storage
     /// is good for minutes, so the jobs of one CI run share it.
     pub(crate) async fn nar(&self, hash: &str, nar: &Artifact) -> Result<NarSource, AskAgain> {

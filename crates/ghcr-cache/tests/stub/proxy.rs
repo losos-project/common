@@ -43,7 +43,7 @@ impl Proxy {
         let address = listener.local_addr().expect("the proxy's address");
         let page = Data::new(BuiltPage::read(address.port()));
         let cache = Data::new(Cache::new(config).expect("a cache"));
-        let keeper = Keeper::new(cache.clone());
+        let keeper = Keeper::new(cache.clone()).expect("a keeper");
         thread::spawn(move || {
             rt::System::new().block_on(async {
                 Server::run(listener, cache, page)

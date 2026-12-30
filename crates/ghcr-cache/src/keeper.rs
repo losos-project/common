@@ -7,33 +7,58 @@ use actix_web::{rt, web::Data};
 use ghcr_cache_core::{Reply, StoreAddress};
 use tokio::sync::Mutex;
 
-use crate::{cache::Cache, clock::Clock, store::Store};
+use crate::{cache::Cache, clock::Clock, mirror::Mirror, store::Store};
+
+/// What the store said when this proxy started.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Start {
+    /// It has not answered yet.
+    Unknown,
+    /// It had no totals: the copy may know them.
+    Empty,
+    /// The totals and the last hour were read back.
+    Restored,
+}
 
 /// Saves by adding: two proxies that run at once during an update do not
 /// write over each other's totals.
 pub struct Keeper {
     cache: Data<Cache>,
-    /// Whether the last hour was read back. Until then it is not written.
-    restored: Mutex<bool>,
+    start: Mutex<Start>,
+    mirror: Option<Mirror>,
 }
 
 impl Keeper {
-    #[must_use]
-    pub fn new(cache: Data<Cache>) -> Keeper {
-        Keeper {
+    /// # Errors
+    /// Returns an error when the copy's address cannot be read.
+    pub fn new(cache: Data<Cache>) -> io::Result<Keeper> {
+        Ok(Keeper {
+            mirror: Mirror::new(&cache)?,
             cache,
-            restored: Mutex::new(false),
-        }
+            start: Mutex::new(Start::Unknown),
+        })
     }
 
     /// Saves every minute for as long as the server runs.
     pub fn start(keeper: Data<Keeper>) {
         rt::spawn(async move {
             loop {
+                keeper.copy(false).await;
                 rt::time::sleep(Duration::from_mins(1)).await;
                 keeper.save().await;
             }
         });
+    }
+
+    /// Brings the copy up to date once an hour, or now when `leaving`. It is
+    /// read back only when the store came up empty or there is none.
+    pub async fn copy(&self, leaving: bool) {
+        let start = *self.start.lock().await;
+        let silent = start == Start::Unknown && self.cache.config().store().is_some();
+        if let (Some(mirror), false) = (&self.mirror, silent) {
+            let wanted = start != Start::Restored;
+            mirror.keep(&self.cache, wanted, leaving).await;
+        }
     }
 
     /// Adds what was counted since the last time and reads the totals back.
@@ -42,14 +67,15 @@ impl Keeper {
         let Some(address) = self.cache.config().store() else {
             return;
         };
-        let mut restored = self.restored.lock().await;
-        match self.exchange(address, *restored).await {
-            Ok(()) => *restored = true,
+        let mut start = self.start.lock().await;
+        match self.exchange(address, *start).await {
+            Ok(answered) => *start = answered,
             Err(error) => eprintln!("losos-ghcr-cache: the totals were not saved: {error}"),
         }
     }
 
-    async fn exchange(&self, address: &StoreAddress, restored: bool) -> io::Result<()> {
+    async fn exchange(&self, address: &StoreAddress, start: Start) -> io::Result<Start> {
+        let first = start == Start::Unknown;
         let key = format!("losos-ghcr-cache:{}", self.cache.config().repository());
         let hour_key = format!("{key}:hour");
         let now = Clock::now();
@@ -59,23 +85,29 @@ impl Keeper {
         let added = counts.map(|(_counter, _name, count)| count.to_string());
 
         let mut commands = vec![
-            vec!["HSETNX", &key, "since", &since],
-            vec!["HGET", &key, "since"],
-            if restored {
-                vec!["SET", &hour_key, &hour, "EX", "3600"]
+            if first {
+                vec!["HGET", &key, "since"]
             } else {
+                vec!["HSET", &key, "since", &since]
+            },
+            if first {
                 vec!["GET", &hour_key]
+            } else {
+                vec!["SET", &hour_key, &hour, "EX", "3600"]
             },
         ];
         for ((_counter, name, _count), added) in counts.iter().zip(&added) {
             commands.push(vec!["HINCRBY", &key, name, added]);
         }
-        let mut replies = Store::ask(address, &commands).await?.into_iter().skip(1);
+        let mut replies = Store::ask(address, &commands).await?.into_iter();
 
+        let mut answered = if first { Start::Empty } else { start };
         if let Some(Reply::Text(since)) = replies.next() {
-            self.cache.counters().began(since.parse().unwrap_or(now));
+            answered = Start::Restored;
+            let counters = self.cache.counters();
+            counters.began(since.parse().unwrap_or(now).min(counters.since()));
         }
-        if let (Some(Reply::Text(hour)), false) = (replies.next(), restored) {
+        if let (Some(Reply::Text(hour)), false) = (replies.next(), !first) {
             self.cache.minutes().restore(&hour);
         }
         for ((counter, _name, count), reply) in counts.into_iter().zip(replies) {
@@ -84,6 +116,6 @@ impl Keeper {
                 other => return Err(io::Error::other(format!("{other:?}"))),
             }
         }
-        Ok(())
+        Ok(answered)
     }
 }

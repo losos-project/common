@@ -7,6 +7,7 @@
 extern crate alloc;
 
 pub mod artifact;
+pub mod closure;
 pub mod config;
 pub mod counters;
 pub mod index;
@@ -20,6 +21,7 @@ pub mod store;
 mod values;
 
 pub use artifact::Artifact;
+pub use closure::{Closure, PathInfo};
 pub use config::{Config, NoRepository};
 pub use counters::{Counter, Counters};
 pub use index::Index;
@@ -29,4 +31,4 @@ pub use minutes::Minutes;
 pub use narinfo::NarInfo;
 pub use registry::{Challenge, Repository};
 pub use route::Route;
-pub use store::{Reply, StoreAddress};
+pub use store::{PostgresAddress, Reply, StoreAddress};
