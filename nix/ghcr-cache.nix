@@ -14,6 +14,9 @@ rustPlatform.buildRustPackage {
     ];
   };
   cargoLock.lockFile = ../Cargo.lock;
+  # The C libraries come from the crates Cargo.lock names, as in `cargo test`;
+  # nixpkgs' hook would link its own copies, which may not match the bindings.
+  dontCargoUseSystemLibs = true;
   cargoBuildFlags = [
     "-p"
     "losos-ghcr-cache"
