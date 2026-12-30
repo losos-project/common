@@ -48,7 +48,7 @@ impl ReleaseList {
     /// # Errors
     /// Returns an error when the address cannot be read.
     pub fn new(config: &Config) -> io::Result<Option<ReleaseList>> {
-        let Some(address) = config.list() else {
+        let Some(address) = config.stores().list() else {
             return Ok(None);
         };
         Ok(Some(ReleaseList {

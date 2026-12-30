@@ -4,7 +4,7 @@ use std::{net::TcpListener, thread, time::Duration};
 
 use actix_web::{rt, web::Data};
 use ghcr_cache_core::Config;
-use losos_ghcr_cache::{Cache, Keeper, Server};
+use losos_ghcr_cache::{Cache, Cloner, Keeper, Server, Stocker};
 use reqwest::{Client, Response, redirect::Policy};
 
 use super::{Stub, built_page::BuiltPage};
@@ -14,6 +14,8 @@ pub(crate) struct Proxy {
     address: String,
     client: Client,
     keeper: Keeper,
+    stocker: Stocker,
+    cloner: Cloner,
 }
 
 impl Proxy {
@@ -25,8 +27,13 @@ impl Proxy {
         Proxy::with_store(registry, redirect, "")
     }
 
-    /// A proxy that keeps its totals in the store at `store`.
     pub(crate) fn with_store(registry: &str, redirect: &str, store: &str) -> Proxy {
+        Proxy::with_bucket(registry, redirect, store, "")
+    }
+
+    /// A proxy that keeps its totals in the store at `store`, and the NARs
+    /// asked for most in `bucket`.
+    pub(crate) fn with_bucket(registry: &str, redirect: &str, store: &str, bucket: &str) -> Proxy {
         let config = Config::from_pairs(
             [
                 ("LOSOS_GHCR_CACHE", "ghcr.io/example/system/nix-cache"),
@@ -35,6 +42,8 @@ impl Proxy {
                 ("LOSOS_GHCR_CACHE_REGISTRY_TIMEOUT", "1"),
                 ("LOSOS_GHCR_CACHE_REDIRECT", redirect),
                 ("LOSOS_GHCR_CACHE_STORE_URL", store),
+                ("LOSOS_GHCR_CACHE_BUCKET_URL", bucket),
+                ("LOSOS_GHCR_CACHE_BUCKET_MONTH_MB", "31"),
             ]
             .map(|(name, value)| (name.to_string(), value.to_string())),
         )
@@ -44,6 +53,8 @@ impl Proxy {
         let page = Data::new(BuiltPage::read(address.port()));
         let cache = Data::new(Cache::new(config).expect("a cache"));
         let keeper = Keeper::new(cache.clone()).expect("a keeper");
+        let cloner = Cloner::new(cache.clone());
+        let stocker = Stocker::new(cache.clone());
         thread::spawn(move || {
             rt::System::new().block_on(async {
                 Server::run(listener, cache, page)
@@ -60,6 +71,8 @@ impl Proxy {
             address: format!("http://{address}"),
             client,
             keeper,
+            stocker,
+            cloner,
         }
     }
 
@@ -69,6 +82,14 @@ impl Proxy {
 
     pub(crate) async fn save(&self) {
         self.keeper.save().await;
+    }
+
+    pub(crate) fn cloner(&self) -> &Cloner {
+        &self.cloner
+    }
+
+    pub(crate) fn stocker(&self) -> &Stocker {
+        &self.stocker
     }
 
     pub(crate) async fn get(&self, path: &str) -> Response {

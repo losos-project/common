@@ -121,12 +121,13 @@ impl Server {
 
     async fn narinfo(cache: &Data<Cache>, hash: &str) -> HttpResponse {
         let (counter, response) = match cache.artifact(hash).await {
-            Ok(Some(artifact)) => (
-                Counter::NarInfoHit,
-                HttpResponse::Ok()
+            Ok(Some(artifact)) => {
+                NarRequest::fetch_ahead(cache, hash, &artifact);
+                let answer = HttpResponse::Ok()
                     .content_type("text/x-nix-narinfo")
-                    .body(artifact.narinfo().to_string()),
-            ),
+                    .body(artifact.narinfo().to_string());
+                (Counter::NarInfoHit, answer)
+            }
             Ok(None) => {
                 let (cache, hash) = (cache.clone(), hash.to_string());
                 rt::spawn(async move { cache.count_absent(&hash).await });

@@ -23,13 +23,15 @@ pub enum Counter {
     LookupOk,
     LookupFail,
     LookupRefused,
+    /// One of the [`Counter::NarHit`]s, sent from the bucket.
+    NarFromBucket,
 }
 
 impl Counter {
     /// The counters in the order of their slots, with their JSON names.
     /// The lookup names are the ones `/stats.json` has always used.
     #[must_use]
-    pub fn all() -> [(Counter, &'static str); 12] {
+    pub fn all() -> [(Counter, &'static str); 13] {
         [
             (Counter::CacheInfo, "cache_info"),
             (Counter::NarInfoHit, "narinfo_hit"),
@@ -43,6 +45,7 @@ impl Counter {
             (Counter::LookupOk, "pull_ok"),
             (Counter::LookupFail, "pull_fail"),
             (Counter::LookupRefused, "pull_refused"),
+            (Counter::NarFromBucket, "nar_from_bucket"),
         ]
     }
 
@@ -59,11 +62,15 @@ impl Counter {
         matches!(self, Counter::NarInfoError | Counter::NarError)
     }
 
-    /// Lookups go to the registry; the rest are requests from Nix.
+    /// Lookups go to the registry, and a NAR from the bucket is counted as
+    /// a NAR already; the rest are requests from Nix.
     fn is_request(self) -> bool {
         !matches!(
             self,
-            Counter::LookupOk | Counter::LookupFail | Counter::LookupRefused
+            Counter::LookupOk
+                | Counter::LookupFail
+                | Counter::LookupRefused
+                | Counter::NarFromBucket
         )
     }
 }
@@ -72,8 +79,8 @@ impl Counter {
 /// Without a store everything stays in the second.
 #[derive(Debug, Default)]
 pub struct Counters {
-    kept: [AtomicU64; 12],
-    slots: [AtomicU64; 12],
+    kept: [AtomicU64; 13],
+    slots: [AtomicU64; 13],
     since: AtomicU64,
 }
 
@@ -98,7 +105,7 @@ impl Counters {
 
     /// Every counter by name, with what the store has to add to it.
     #[must_use]
-    pub fn to_save(&self) -> [(Counter, &'static str, u64); 12] {
+    pub fn to_save(&self) -> [(Counter, &'static str, u64); 13] {
         Counter::all().map(|(counter, name)| (counter, name, self.unsaved(counter)))
     }
 

@@ -7,7 +7,9 @@ use std::{env, io};
 use actix_web::web::Data;
 use ghcr_cache_core::Config;
 use listenfd::ListenFd;
-use losos_ghcr_cache::{Cache, KeepAwake, Keeper, Page, ReleaseList, Server};
+use losos_ghcr_cache::{
+    Cache, Cloner, KeepAwake, Keeper, Page, ReleaseList, SeenList, Server, Stocker,
+};
 
 #[actix_web::main]
 async fn main() -> io::Result<()> {
@@ -24,16 +26,24 @@ async fn main() -> io::Result<()> {
     );
     let page = Page::read(config.page_dir())?;
     KeepAwake::new(&config).map_err(io::Error::other)?.start();
-    let list = ReleaseList::new(&config)?;
+    let (list, seen) = (ReleaseList::new(&config)?, SeenList::new(&config)?);
     let cache = Data::new(Cache::new(config).map_err(io::Error::other)?);
+    let cloner = Data::new(Cloner::new(cache.clone()));
+    cloner.restore().await;
     let keeper = Data::new(Keeper::new(cache.clone())?);
     keeper.save().await;
     Keeper::start(keeper.clone());
+    Stocker::new(cache.clone()).start(cloner.clone());
+    if let Some(seen) = seen {
+        seen.start(cache.clone());
+    }
     if let Some(list) = list {
         list.start(cache.clone());
     }
-    Server::run(listener, cache, Data::new(page))?.await?;
+    Server::run(listener, cache.clone(), Data::new(page))?.await?;
     keeper.save().await;
     keeper.copy(true).await;
+    Stocker::new(cache).leave().await;
+    cloner.copy().await;
     Ok(())
 }
