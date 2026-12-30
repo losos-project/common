@@ -34,6 +34,7 @@ fn a_copy_writes_nothing_else() {
         r#"[["DEL","losos-ghcr-cache:ghcr.io/a/b:hour"]]"#,
         r#"[["SET","another-program","1"]]"#,
     ] {
-        assert!(hour.commands(other).is_empty(), "{other}");
+        let none: [Vec<String>; 0] = [];
+        assert_eq!(hour.commands(other), none, "{other}");
     }
 }

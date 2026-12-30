@@ -57,5 +57,5 @@ fn a_list_names_objects_and_goes_on_after_the_last() {
         <Contents><Size>7</Size><Key>nar/b</Key></Contents></R>";
     let objects = [("nar/a".to_string(), 5), ("nar/b".to_string(), 7)];
     assert_eq!(Listing::read(xml), objects);
-    assert!(Listing::read("<R></R>").is_empty());
+    assert_eq!(Listing::read("<R></R>"), []);
 }
