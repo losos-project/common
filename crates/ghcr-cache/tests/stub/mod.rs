@@ -2,12 +2,14 @@
 
 mod built_page;
 mod proxy;
+mod store;
 
 use std::{net::TcpListener, thread};
 
 use actix_web::{App, HttpRequest, HttpResponse, HttpServer, http::header, rt, web};
 
 pub(crate) use proxy::Proxy;
+pub(crate) use store::StubStore;
 
 pub(crate) struct Stub;
 
@@ -121,7 +123,7 @@ impl Stub {
             .finish()
     }
 
-    fn start_registry() -> String {
+    pub(crate) fn start_registry() -> String {
         let listener = TcpListener::bind("127.0.0.1:0").expect("bind the registry");
         let address = listener.local_addr().expect("the registry's address");
         thread::spawn(move || {
