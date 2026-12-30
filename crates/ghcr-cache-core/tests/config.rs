@@ -33,6 +33,7 @@ fn defaults_suit_one_computer() {
     assert_eq!(config.max_lookups(), 32);
     assert_eq!(config.absent_secs(), 300);
     assert!(!config.redirect_nars());
+    assert_eq!(config.keep_alive().address(0), None);
     assert_eq!(
         config.upstream_narinfo("abc"),
         "https://cache.nixos.org/abc.narinfo"
@@ -51,7 +52,14 @@ fn overrides_parse_and_empty_falls_back() {
         ("LOSOS_GHCR_CACHE_MAX_LOOKUPS", "0"),
         ("LOSOS_GHCR_CACHE_PRIORITY", ""),
         ("LOSOS_GHCR_CACHE_REDIRECT", "1"),
+        ("LOSOS_GHCR_CACHE_KEEPALIVE_URL", "https://cache.example/"),
+        ("LOSOS_GHCR_CACHE_KEEPALIVE_HOURS", "1-2"),
     ]);
+    assert_eq!(config.keep_alive().address(0), None);
+    assert_eq!(
+        config.keep_alive().address(3600),
+        Some("https://cache.example/")
+    );
     assert_eq!(config.host(), "0.0.0.0");
     assert_eq!(config.port(), 10000);
     assert_eq!(config.max_lookups(), 1);

@@ -4,7 +4,20 @@ mod stub;
 
 use std::net::TcpListener;
 
+use ghcr_cache_core::Config;
+use losos_ghcr_cache::KeepAwake;
 use stub::{Proxy, Stub};
+
+/// A keepalive for `address` from 07:00 to 19:00.
+fn keep_awake(address: &str) -> KeepAwake {
+    let pairs = [
+        ("LOSOS_GHCR_CACHE", "ghcr.io/example/system/nix-cache"),
+        ("LOSOS_GHCR_CACHE_KEEPALIVE_URL", address),
+        ("LOSOS_GHCR_CACHE_KEEPALIVE_HOURS", "7-19"),
+    ];
+    let pairs = pairs.map(|(name, value)| (name.to_string(), value.to_string()));
+    KeepAwake::new(&Config::from_pairs(pairs).expect("the settings")).expect("a client")
+}
 
 #[actix_web::test]
 async fn a_published_path_is_found_and_streamed() {
@@ -135,4 +148,20 @@ async fn the_last_hour_shows_lookups_and_not_health_checks() {
     proxy.get(&format!("/{}.narinfo", Stub::broken())).await;
     let totals = proxy.stats().await;
     assert!(totals.contains(r#""minutes":[[2,1]]"#), "{totals}");
+}
+
+#[actix_web::test]
+async fn it_reaches_the_proxy_without_changing_the_totals() {
+    let proxy = Proxy::over_stub("0");
+    let keep_awake = keep_awake(&format!("{}/stats.json", proxy.address()));
+    let answer = keep_awake.ask(12 * 60 * 60).await;
+    assert_eq!(answer.map(|status| status.as_u16()), Some(200));
+    assert!(proxy.stats().await.contains(r#""total":0"#));
+    assert!(keep_awake.ask(20 * 60 * 60).await.is_none());
+}
+
+#[actix_web::test]
+async fn an_address_that_does_not_answer_is_no_error() {
+    let keep_awake = keep_awake("http://127.0.0.1:1/");
+    assert!(keep_awake.ask(12 * 60 * 60).await.is_none());
 }
