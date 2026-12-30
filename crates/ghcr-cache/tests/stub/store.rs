@@ -38,9 +38,8 @@ impl StubStore {
 
     fn answer(&mut self, words: &[&str]) -> String {
         match *words {
-            ["HSETNX", key, field, value] => {
-                let held = self.0.entry(format!("{key} {field}"));
-                held.or_insert_with(|| value.to_string());
+            ["HSET", key, field, value] => {
+                self.0.insert(format!("{key} {field}"), value.to_string());
                 ":0\r\n".to_string()
             }
             ["HINCRBY", key, field, added] => {

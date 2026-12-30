@@ -65,3 +65,14 @@ fn what_is_counted_while_saving_is_kept() {
     counters.saved(Counter::NarInfoHit, 1, 1);
     assert_eq!(counters.get(Counter::NarInfoHit), 2);
 }
+
+#[test]
+fn a_copy_with_more_is_caught_up_with() {
+    let counters = Counters::new();
+    save(&counters, 0, 3);
+    counters.catch_up(Counter::NarInfoHit, 40);
+    counters.catch_up(Counter::NarInfoHit, 10);
+    assert_eq!(counters.get(Counter::NarInfoHit), 40);
+    let missing = counters.to_save();
+    assert!(missing.contains(&(Counter::NarInfoHit, "narinfo_hit", 37)));
+}

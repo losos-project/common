@@ -4,6 +4,7 @@ pub mod cache;
 mod clock;
 mod keep_awake;
 mod keeper;
+mod mirror;
 mod nar;
 mod page;
 mod registry;

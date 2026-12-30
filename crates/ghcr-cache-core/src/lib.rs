@@ -29,4 +29,4 @@ pub use minutes::Minutes;
 pub use narinfo::NarInfo;
 pub use registry::{Challenge, Repository};
 pub use route::Route;
-pub use store::{Reply, StoreAddress};
+pub use store::{CopyAddress, Reply, StoreAddress};
