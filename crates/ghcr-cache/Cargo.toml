@@ -35,6 +35,8 @@ rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", 
 rustls-platform-verifier = "0.7"
 tokio-postgres = { version = "0.7", default-features = false, features = ["runtime"] }
 tokio-postgres-rustls = { version = "0.14", default-features = false, features = ["aws-lc-rs"] }
+# Signs the links into the bucket. rustls brings it already.
+aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys"] }
 # Takes the listening socket systemd passes, without unsafe or libsystemd.
 listenfd = "1"
 

@@ -54,7 +54,7 @@ impl Keeper {
     /// read back only when the store came up empty or there is none.
     pub async fn copy(&self, leaving: bool) {
         let start = *self.start.lock().await;
-        let silent = start == Start::Unknown && self.cache.config().store().is_some();
+        let silent = start == Start::Unknown && self.cache.config().stores().totals().is_some();
         if let (Some(mirror), false) = (&self.mirror, silent) {
             let wanted = start != Start::Restored;
             mirror.keep(&self.cache, wanted, leaving).await;
@@ -64,7 +64,7 @@ impl Keeper {
     /// Adds what was counted since the last time and reads the totals back.
     /// The first time this restores them. A silent store changes nothing.
     pub async fn save(&self) {
-        let Some(address) = self.cache.config().store() else {
+        let Some(address) = self.cache.config().stores().totals() else {
             return;
         };
         let mut start = self.start.lock().await;
@@ -76,8 +76,8 @@ impl Keeper {
 
     async fn exchange(&self, address: &StoreAddress, start: Start) -> io::Result<Start> {
         let first = start == Start::Unknown;
-        let key = format!("losos-ghcr-cache:{}", self.cache.config().repository());
-        let hour_key = format!("{key}:hour");
+        let key = self.cache.config().store_key("");
+        let hour_key = self.cache.config().store_key(":hour");
         let now = Clock::now();
         let since = self.cache.counters().since().to_string();
         let hour = self.cache.minutes().to_save(now);

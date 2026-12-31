@@ -31,7 +31,9 @@ repository has to be readable without an account.
 | `LOSOS_GHCR_CACHE_KEEPALIVE_HOURS` | `0-24` | The hours of the day to ask in, in UTC: `7-19`, or `22-2` over midnight. A service that has already stopped cannot ask, so its first visitor still starts it |
 | `LOSOS_GHCR_CACHE_STORE_URL` | none | A key-value store such as Valkey or Redis, `redis://:password@host:6379`, that keeps the totals and the last hour while the proxy is stopped |
 | `LOSOS_GHCR_CACHE_POSTGRES_URL` | none | A Postgres that has a copy of the totals, `postgresql://user:password@host/database?sslmode=require`, for a store that keeps its data in memory only. Without `sslmode=require` a server that offers no TLS gets the password in the clear |
-| `LOSOS_GHCR_CACHE_LIST_URL` | none | A Postgres that lists what the releases install, in the same form. The proxy reads it when it starts and finds those paths without asking the registry |
+| `LOSOS_GHCR_CACHE_LIST_URL` | none | A Postgres that lists what the releases install, in the same form. The proxy reads it when it starts and finds those paths without asking the registry. It also lists there every path it looked up itself |
+| `LOSOS_GHCR_CACHE_BUCKET_URL` | none | An S3-compatible bucket for the NARs asked for most and for a copy of the store, `https://key-id:secret@host/bucket?region=eu-central-1`. It needs `LOSOS_GHCR_CACHE_STORE_URL` too, and `LOSOS_GHCR_CACHE_REDIRECT` for the links below |
+| `LOSOS_GHCR_CACHE_BUCKET_MONTH_MB` | `4000` | Megabytes of NARs that may leave the bucket in a calendar month |
 | `LOSOS_GHCR_CACHE_STORE_DIR`, `LOSOS_GHCR_CACHE_WANT_MASS_QUERY` | `/nix/store`, `1` | The other two lines of `nix-cache-info` |
 | `LOSOS_GHCR_CACHE_SERVER_VERSION` | `LosOS-GHCR-Cache/2` | The `Server` header |
 
@@ -70,9 +72,42 @@ is looked up in the registry, and so is every path while the database does
 not answer. The table is `losos_ghcr_cache_paths`. The list has no files: the
 registry keeps them.
 
-A path the registry does not
-hold is a 404. When the registry does not answer, the proxy says 503 and Nix
-asks again.
+## The paths looked up
+
+With `LOSOS_GHCR_CACHE_LIST_URL` the proxy also lists what it had to ask the
+registry for, in `losos_ghcr_cache_seen`, so that the table fills without a
+release and a new proxy knows those paths at once. It writes at most once a
+minute, only when there is something new, and only once an hour after it kept
+the database awake for ten hours of a day: a free hosted Postgres often has
+about 400 hours a month. It reads the newest 12,000 back, and a path that the
+registry was not asked for in 60 days goes.
+
+## Downloads
+
+With `LOSOS_GHCR_CACHE_REDIRECT=1` a download is answered with a signed link
+into the registry's storage. Nix asks for the NAR soon after the narinfo, so
+the proxy fetches the link as soon as it has served the narinfo and keeps it
+until a minute before it ends.
+
+It also counts the downloads of each NAR, and halves the counts every day.
+With a bucket, it chooses every ten minutes the NARs of up to 1 MB that were
+asked for more than once, the smallest first, until their downloads would use
+up a day's share of the month's traffic. It copies them to the bucket one at a
+time. A download goes to the bucket when no link is at hand, so nobody waits
+for the registry. It stops when the traffic of the month so far is used up,
+when 4 GB are stored, or when the bucket answers with an error, and the
+registry's storage serves everything again.
+
+The keys the proxy has in the store are copied to the bucket every minute, as
+`clone/totals`, `clone/hour`, `clone/demand` and `clone/traffic`, each only
+when it changed. A proxy that starts and finds no totals in the store writes
+them back from there. Keys of other programs in the same store are not
+copied.
+
+## Answers
+
+A path the registry does not hold is a 404. When the registry does not
+answer, the proxy says 503 and Nix asks again.
 
 The rules are in [`ghcr-cache-core`](../ghcr-cache-core), which has no std;
 this crate adds the sockets, the clock and the environment.

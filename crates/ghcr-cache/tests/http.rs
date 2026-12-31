@@ -1,5 +1,6 @@
 //! End to end: a stub registry, the real client, the real server.
 
+mod shelf;
 mod stub;
 
 use std::net::TcpListener;
@@ -49,7 +50,7 @@ async fn the_hosted_proxy_sends_downloads_to_the_registrys_storage() {
     assert_eq!(answer.status(), 302);
     assert_eq!(answer.headers()["cache-control"], "no-store");
     let address = answer.headers()["location"].to_str().expect("an address");
-    assert!(address.ends_with("/storage/nar"), "{address}");
+    assert!(address.contains("/storage/nar?se="), "{address}");
 }
 
 #[actix_web::test]

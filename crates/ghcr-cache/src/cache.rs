@@ -1,5 +1,7 @@
 //! What the registry said, remembered; and how many may ask it at once.
 
+mod downloads;
+
 use std::{
     sync::{Arc, Mutex, MutexGuard, PoisonError},
     time::{Duration, Instant},
@@ -10,7 +12,9 @@ use tokio::sync::Semaphore;
 
 use crate::{
     clock::Clock,
-    registry::{NarSource, Registry, Unavailable},
+    links::Links,
+    registry::{Registry, Unavailable},
+    shelf::Shelf,
     turns::Turns,
     upstream::Upstream,
 };
@@ -27,7 +31,9 @@ pub struct Cache {
     registry: Registry,
     upstream: Upstream,
     index: Mutex<Index<Published>>,
-    addresses: Mutex<Index<String>>,
+    links: Links,
+    shelf: Option<Shelf>,
+    fresh: Mutex<Vec<(String, Arc<Artifact>)>>,
     turns: Turns,
     lookups: Semaphore,
     counters: Counters,
@@ -47,7 +53,9 @@ impl Cache {
             registry: Registry::new(&config)?,
             upstream: Upstream::new(&config)?,
             index: Mutex::new(Index::new(20_000)),
-            addresses: Mutex::new(Index::new(2_000)),
+            links: Links::new(),
+            shelf: Shelf::new(&config)?,
+            fresh: Mutex::new(Vec::new()),
             turns: Turns::new(1024),
             lookups: Semaphore::new(config.max_lookups()),
             counters,
@@ -112,7 +120,8 @@ impl Cache {
         }
         let answer = self.registry.artifact(hash).await;
         let published = self.checked(hash, answer)?.map(Arc::new);
-        let keep = if published.is_some() {
+        let keep = if let Some(found) = &published {
+            self.is_fresh(hash, found);
             6 * 60 * 60
         } else {
             self.config.absent_secs()
@@ -128,32 +137,6 @@ impl Cache {
         let now = self.now();
         self.index()
             .remember(hash, Some(Arc::new(artifact)), now, now + seconds);
-    }
-
-    /// The bytes of a published NAR. An address in the registry's storage
-    /// is good for minutes, so the jobs of one CI run share it.
-    pub(crate) async fn nar(&self, hash: &str, nar: &Artifact) -> Result<NarSource, AskAgain> {
-        let redirect = self.config.redirect_nars();
-        let _turn = if redirect {
-            Some(self.turns.take(hash).await)
-        } else {
-            None
-        };
-        if let Some(address) = self.addresses().find(hash, self.now()) {
-            return Ok(NarSource::Storage(address));
-        }
-        let answer = self.registry.nar(nar.nar_digest(), redirect).await;
-        let source = self.checked(hash, answer)?;
-        match &source {
-            NarSource::Storage(address) => {
-                let now = self.now();
-                self.addresses()
-                    .remember(hash, address.clone(), now, now + 120);
-            }
-            NarSource::Stream(_) => {}
-            NarSource::Gone => self.index().forget(hash),
-        }
-        Ok(source)
     }
 
     fn checked<Answer>(
@@ -177,12 +160,6 @@ impl Cache {
     /// Seconds since the start: a clock nobody can set back.
     fn now(&self) -> u64 {
         self.started.elapsed().as_secs()
-    }
-
-    fn addresses(&self) -> MutexGuard<'_, Index<String>> {
-        self.addresses
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
     }
 
     fn index(&self) -> MutexGuard<'_, Index<Published>> {

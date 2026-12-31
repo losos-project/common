@@ -1821,6 +1821,7 @@ name = "losos-ghcr-cache"
 version = "0.1.0"
 dependencies = [
  "actix-web",
+ "aws-lc-rs",
  "ghcr-cache-core",
  "listenfd",
  "reqwest",

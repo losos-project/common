@@ -29,7 +29,7 @@ pub(crate) struct Mirror {
 impl Mirror {
     /// None when no address is set.
     pub(crate) fn new(cache: &Cache) -> io::Result<Option<Mirror>> {
-        let Some(address) = cache.config().copy() else {
+        let Some(address) = cache.config().stores().copy() else {
             return Ok(None);
         };
         Ok(Some(Mirror {
