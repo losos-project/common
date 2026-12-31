@@ -36,12 +36,13 @@ impl SeenList {
         }))
     }
 
-    /// Reads the list now and every six hours, and adds to it every minute.
-    pub fn start(mut self, cache: Data<Cache>) {
+    /// Reads the list every six hours, first now unless its paths are
+    /// `restored`, and adds to it every minute.
+    pub fn start(mut self, cache: Data<Cache>, restored: bool) {
         rt::spawn(async move {
             let mut minute = 0u64;
             loop {
-                if minute.is_multiple_of(360) {
+                if minute.is_multiple_of(360) && !(restored && minute == 0) {
                     self.awake.woken(Clock::now());
                     let read = time::timeout(Duration::from_mins(1), self.read(&cache)).await;
                     if let Some(paths) = Self::done(read, "read") {

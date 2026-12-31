@@ -32,6 +32,7 @@ repository has to be readable without an account.
 | `LOSOS_GHCR_CACHE_STORE_URL` | none | A key-value store such as Valkey or Redis, `redis://:password@host:6379`, that keeps the totals and the last hour while the proxy is stopped |
 | `LOSOS_GHCR_CACHE_POSTGRES_URL` | none | A Postgres that has a copy of the totals, `postgresql://user:password@host/database?sslmode=require`, for a store that keeps its data in memory only. Without `sslmode=require` a server that offers no TLS gets the password in the clear |
 | `LOSOS_GHCR_CACHE_LIST_URL` | none | A Postgres that lists what the releases install, in the same form. The proxy reads it when it starts and finds those paths without asking the registry. It also lists there every path it looked up itself |
+| `LOSOS_GHCR_CACHE_LIST_STORE_URL` | none | A key-value store in front of that Postgres, in the form of `LOSOS_GHCR_CACHE_STORE_URL`. It has the known paths for six hours, so that a proxy that starts again does not wake the database |
 | `LOSOS_GHCR_CACHE_BUCKET_URL` | none | An S3-compatible bucket for the NARs asked for most and for a copy of the store, `https://key-id:secret@host/bucket?region=eu-central-1`. It needs `LOSOS_GHCR_CACHE_STORE_URL` too, and `LOSOS_GHCR_CACHE_REDIRECT` for the links below |
 | `LOSOS_GHCR_CACHE_BUCKET_MONTH_MB` | `4000` | Megabytes of NARs that may leave the bucket in a calendar month |
 | `LOSOS_GHCR_CACHE_STORE_DIR`, `LOSOS_GHCR_CACHE_WANT_MASS_QUERY` | `/nix/store`, `1` | The other two lines of `nix-cache-info` |
@@ -81,6 +82,20 @@ minute, only when there is something new, and only once an hour after it kept
 the database awake for ten hours of a day: a free hosted Postgres often has
 about 400 hours a month. It reads the newest 12,000 back, and a path that the
 registry was not asked for in 60 days goes.
+
+## A store in front of the database
+
+A hosted proxy that stops when nobody asks starts many times a day, and each
+start would wake the database. With `LOSOS_GHCR_CACHE_LIST_STORE_URL` the
+proxy puts the paths it knows into a key-value store after it read the
+database, for six hours, and adds new ones within a minute. A proxy that
+finds them there asks the database only six hours later. When the store has
+none or does not answer, the database is read as before.
+
+The one key is `losos:paths:` and the repository's name, and it takes at most
+4 MB. Proxies of several projects, and other programs, can therefore share
+the store, each with a database of its own behind it. The store is not
+trusted: Nix checks the signature of every path.
 
 ## Downloads
 

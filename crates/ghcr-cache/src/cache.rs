@@ -90,7 +90,7 @@ impl Cache {
 
     pub(crate) fn stats_json(&self) -> String {
         let now = self.now();
-        let published = self.index().count(Option::is_some);
+        let published = self.published();
         let minutes = self.minutes().json(Clock::now());
         self.counters
             .json(now, published, self.config.repository(), &minutes)
@@ -137,6 +137,18 @@ impl Cache {
         let now = self.now();
         self.index()
             .remember(hash, Some(Arc::new(artifact)), now, now + seconds);
+    }
+
+    /// How many published paths are remembered.
+    pub(crate) fn published(&self) -> usize {
+        self.index().count(Option::is_some)
+    }
+
+    /// The published paths that are remembered, the newest first.
+    pub(crate) fn known(&self) -> impl Iterator<Item = (String, Arc<Artifact>)> {
+        let all = self.index().all(self.now());
+        all.into_iter()
+            .filter_map(|(hash, held)| Some((hash, held?)))
     }
 
     fn checked<Answer>(

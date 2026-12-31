@@ -1,10 +1,10 @@
 //! The real proxy on a stub registry, and a client to ask it.
 
-use std::{net::TcpListener, thread, time::Duration};
+use std::{io, net::TcpListener, thread, time::Duration};
 
 use actix_web::{rt, web::Data};
 use ghcr_cache_core::Config;
-use losos_ghcr_cache::{Cache, Cloner, Keeper, Server, Stocker};
+use losos_ghcr_cache::{Cache, Cloner, Front, Keeper, Server, Stocker};
 use reqwest::{Client, Response, redirect::Policy};
 
 use super::{Stub, built_page::BuiltPage};
@@ -16,6 +16,8 @@ pub(crate) struct Proxy {
     keeper: Keeper,
     stocker: Stocker,
     cloner: Cloner,
+    cache: Data<Cache>,
+    front: Option<Front>,
 }
 
 impl Proxy {
@@ -34,30 +36,47 @@ impl Proxy {
     /// A proxy that keeps its totals in the store at `store`, and the NARs
     /// asked for most in `bucket`.
     pub(crate) fn with_bucket(registry: &str, redirect: &str, store: &str, bucket: &str) -> Proxy {
+        Proxy::with(
+            registry,
+            [
+                ("LOSOS_GHCR_CACHE_REDIRECT", redirect),
+                ("LOSOS_GHCR_CACHE_STORE_URL", store),
+                ("LOSOS_GHCR_CACHE_BUCKET_URL", bucket),
+                ("LOSOS_GHCR_CACHE_BUCKET_MONTH_MB", "31"),
+            ],
+        )
+    }
+
+    /// A proxy that has the paths it knows in the store at `store`.
+    pub(crate) fn with_front(registry: &str, store: &str) -> Proxy {
+        Proxy::with(registry, [("LOSOS_GHCR_CACHE_LIST_STORE_URL", store)])
+    }
+
+    fn with<const COUNT: usize>(registry: &str, more: [(&str, &str); COUNT]) -> Proxy {
         let config = Config::from_pairs(
             [
                 ("LOSOS_GHCR_CACHE", "ghcr.io/example/system/nix-cache"),
                 ("LOSOS_GHCR_CACHE_REGISTRY_URL", registry),
                 ("LOSOS_GHCR_CACHE_UPSTREAM_URL", registry),
                 ("LOSOS_GHCR_CACHE_REGISTRY_TIMEOUT", "1"),
-                ("LOSOS_GHCR_CACHE_REDIRECT", redirect),
-                ("LOSOS_GHCR_CACHE_STORE_URL", store),
-                ("LOSOS_GHCR_CACHE_BUCKET_URL", bucket),
-                ("LOSOS_GHCR_CACHE_BUCKET_MONTH_MB", "31"),
             ]
+            .into_iter()
+            .chain(more)
             .map(|(name, value)| (name.to_string(), value.to_string())),
         )
         .expect("the settings");
         let listener = TcpListener::bind("127.0.0.1:0").expect("bind the proxy");
         let address = listener.local_addr().expect("the proxy's address");
+        let front = Front::new(&config);
         let page = Data::new(BuiltPage::read(address.port()));
         let cache = Data::new(Cache::new(config).expect("a cache"));
         let keeper = Keeper::new(cache.clone()).expect("a keeper");
         let cloner = Cloner::new(cache.clone());
         let stocker = Stocker::new(cache.clone());
+        let served = cache.clone();
         thread::spawn(move || {
             rt::System::new().block_on(async {
-                Server::run(listener, cache, page)
+                Server::run(listener, served, page)
                     .expect("run the proxy")
                     .await
             })
@@ -73,6 +92,8 @@ impl Proxy {
             keeper,
             stocker,
             cloner,
+            cache,
+            front,
         }
     }
 
@@ -82,6 +103,19 @@ impl Proxy {
 
     pub(crate) async fn save(&self) {
         self.keeper.save().await;
+    }
+
+    /// Whether the store in front had paths.
+    pub(crate) async fn restore(&self) -> bool {
+        self.front().restore(&self.cache).await
+    }
+
+    pub(crate) async fn save_paths(&self, read: bool) -> io::Result<()> {
+        self.front().save(&self.cache, read).await
+    }
+
+    fn front(&self) -> &Front {
+        self.front.as_ref().expect("a store in front")
     }
 
     pub(crate) fn cloner(&self) -> &Cloner {

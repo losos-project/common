@@ -57,10 +57,14 @@ impl ReleaseList {
         }))
     }
 
-    /// Reads the list now and every six hours. Until it is read, and for a
-    /// path that is not on it, the registry is asked as before.
-    pub fn start(self, cache: Data<Cache>) {
+    /// Reads the list every six hours, first now unless its paths are
+    /// `restored`. Until it is read, and for a path that is not on it, the
+    /// registry is asked as before.
+    pub fn start(self, cache: Data<Cache>, restored: bool) {
         rt::spawn(async move {
+            if restored {
+                rt::time::sleep(Duration::from_hours(6)).await;
+            }
             loop {
                 let read = time::timeout(Duration::from_mins(1), self.read(&cache)).await;
                 match read.map_err(|_late| "no answer in time".to_string()) {
