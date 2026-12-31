@@ -12,7 +12,11 @@
 # the caches the flake names.
 [ $# = 2 ] || { echo "usage: losos-ci-cache REPOSITORY FLAKE.NIX" >&2; exit 2; }
 
-keys=$(nix eval --raw --file "$2" nixConfig.extra-trusted-public-keys --apply toString)
+# A release can build an older commit, whose flake names no keys yet.
+if ! keys=$(nix eval --raw --file "$2" nixConfig.extra-trusted-public-keys --apply toString); then
+  echo "::warning::$2 names no public keys, so this job gets no Nix cache of its own."
+  exit 0
+fi
 address=127.0.0.1:8787
 log=${TMPDIR:-/tmp}/losos-ci-cache.log
 # A download comes from the registry's storage and not through the program.
