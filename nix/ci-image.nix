@@ -5,6 +5,7 @@
   pkgs,
 }:
 let
+  losos-ghcr-cache = pkgs.callPackage ./ghcr-cache.nix { };
   caBundle = "/etc/ssl/certs/ca-bundle.crt";
   isAarch64 = pkgs.stdenv.hostPlatform.isAarch64;
   linkerDir = if isAarch64 then "lib" else "lib64";
@@ -25,6 +26,8 @@ let
     pkgs.git
     pkgs.curl
     pkgs.openssh
+    losos-ghcr-cache
+    (pkgs.callPackage ./ci-cache.nix { inherit losos-ghcr-cache; })
   ];
   nixConf = pkgs.writeText "ci-nix.conf" ''
     experimental-features = nix-command flakes
