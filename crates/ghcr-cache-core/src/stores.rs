@@ -14,6 +14,7 @@ pub struct Stores {
     totals: Option<StoreAddress>,
     copy: Option<PostgresAddress>,
     list: Option<PostgresAddress>,
+    front: Option<StoreAddress>,
     bucket: Option<BucketAddress>,
     bucket_traffic: Allowance,
 }
@@ -26,6 +27,7 @@ impl Stores {
             totals: StoreAddress::parse(&text("LOSOS_GHCR_CACHE_STORE_URL")),
             copy: PostgresAddress::new(text("LOSOS_GHCR_CACHE_POSTGRES_URL")),
             list: PostgresAddress::new(text("LOSOS_GHCR_CACHE_LIST_URL")),
+            front: StoreAddress::parse(&text("LOSOS_GHCR_CACHE_LIST_STORE_URL")),
             bucket: BucketAddress::parse(&text("LOSOS_GHCR_CACHE_BUCKET_URL")),
             bucket_traffic: Allowance::new(megabytes.saturating_mul(1_000_000)),
         }
@@ -47,6 +49,12 @@ impl Stores {
     #[must_use]
     pub fn list(&self) -> Option<&PostgresAddress> {
         self.list.as_ref()
+    }
+
+    /// The store that has the known paths for a few hours, if any.
+    #[must_use]
+    pub fn front(&self) -> Option<&StoreAddress> {
+        self.front.as_ref()
     }
 
     /// The bucket for the NARs asked for most, if any.

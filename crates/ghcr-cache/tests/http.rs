@@ -1,5 +1,6 @@
 //! End to end: a stub registry, the real client, the real server.
 
+mod front;
 mod shelf;
 mod stub;
 

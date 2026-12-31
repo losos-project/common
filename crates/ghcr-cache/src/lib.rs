@@ -4,6 +4,7 @@ mod bucket;
 pub mod cache;
 mod clock;
 mod cloner;
+mod front;
 mod keep_awake;
 mod keeper;
 mod links;
@@ -24,6 +25,7 @@ mod upstream;
 
 pub use cache::Cache;
 pub use cloner::Cloner;
+pub use front::Front;
 pub use keep_awake::KeepAwake;
 pub use keeper::Keeper;
 pub use page::Page;

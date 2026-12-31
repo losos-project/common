@@ -1,6 +1,7 @@
 //! Answers remembered per store hash, for as long as each of them holds.
 
-use alloc::{collections::BTreeMap, vec::Vec};
+use alloc::{collections::BTreeMap, string::String, vec::Vec};
+use core::cmp::Reverse;
 
 struct Remembered<Answer> {
     answer: Answer,
@@ -55,6 +56,20 @@ impl<Answer: Clone> Index<Answer> {
             .values()
             .filter(|known| wanted(&known.answer))
             .count()
+    }
+
+    /// What is remembered at `now`, what holds longest first.
+    #[must_use]
+    pub fn all(&self, now: u64) -> Vec<(String, Answer)> {
+        let mut held: Vec<_> = self
+            .answers
+            .iter()
+            .filter(|(_hash, known)| now < known.expires)
+            .collect();
+        held.sort_by_key(|(_hash, known)| Reverse(known.expires));
+        held.into_iter()
+            .map(|(hash, known)| (String::from_utf8_lossy(hash).into(), known.answer.clone()))
+            .collect()
     }
 
     /// Drops what has expired, and then the half that expires soonest.

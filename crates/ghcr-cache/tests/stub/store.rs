@@ -1,4 +1,4 @@
-//! A key-value store with the five commands the proxy uses.
+//! A key-value store with the commands the proxy uses.
 
 use std::{
     collections::HashMap,
@@ -24,16 +24,30 @@ impl StubStore {
         format!("redis://{address}")
     }
 
-    /// Answers one client until it leaves. No word here has a line break.
+    /// Answers one client until it leaves.
     fn serve(&mut self, mut stream: &TcpStream) {
-        let mut lines = BufReader::new(stream).lines().map_while(Result::ok);
-        while let Some(head) = lines.next() {
-            let count = head.trim_start_matches('*').parse().expect("a count");
-            let words: Vec<String> = lines.by_ref().skip(1).step_by(2).take(count).collect();
+        let mut reader = BufReader::new(stream);
+        while let Some(count) = Self::number(&mut reader) {
+            let words: Vec<String> = (0..count).map(|_word| Self::word(&mut reader)).collect();
             let words: Vec<&str> = words.iter().map(String::as_str).collect();
             let answer = self.answer(&words);
             stream.write_all(answer.as_bytes()).expect("an answer");
         }
+    }
+
+    /// The number in a line such as `*3` or `$12`, None at the end.
+    fn number(reader: &mut impl BufRead) -> Option<usize> {
+        let mut line = String::new();
+        reader.read_line(&mut line).ok().filter(|read| *read > 0)?;
+        line[1..].trim_end().parse().ok()
+    }
+
+    fn word(reader: &mut impl BufRead) -> String {
+        let length = Self::number(reader).expect("a length");
+        let mut word = vec![0; length + 2];
+        reader.read_exact(&mut word).expect("a word");
+        word.truncate(length);
+        String::from_utf8(word).expect("text")
     }
 
     fn answer(&mut self, words: &[&str]) -> String {
@@ -50,6 +64,13 @@ impl StubStore {
             }
             ["SET", key, value, "EX", _seconds] => {
                 self.0.insert(key.to_string(), value.to_string());
+                "+OK\r\n".to_string()
+            }
+            ["SET", key, value, "XX", "KEEPTTL"] => {
+                let Some(held) = self.0.get_mut(key) else {
+                    return "$-1\r\n".to_string();
+                };
+                *held = value.to_string();
                 "+OK\r\n".to_string()
             }
             ["GET", key] => self.text(key),
