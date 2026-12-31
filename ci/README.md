@@ -25,6 +25,7 @@ Versions come from the flake's pinned nixpkgs.
 | git, curl, cacert, openssh | Transport and TLS |
 | dockerTools shims | `binSh`, `usrBinEnv`, `caCertificates` and `fakeNss` |
 | glibc, libstdc++, libgcc_s | Run the GitHub runner's dynamically linked Node |
+| [losos-ghcr-cache](../crates/ghcr-cache), losos-ci-cache | Give a job a Nix cache of its own |
 
 The image is built with `buildLayeredImageWithNixDb`, so the Nix database
 is valid and already contains the base closure. Nothing else is
@@ -49,6 +50,25 @@ tools the job adds.
 `/root/.nix-profile/bin` and `/nix/var/nix/profiles/default/bin` are on
 `PATH`, so a tool added in one step is visible to later steps in the same
 container.
+
+## A Nix cache for the job
+
+When a project's CI publishes what it built to a container registry, a job
+reads it with one command before it builds:
+
+```sh
+losos-ci-cache ghcr.io/owner/name/nix-cache flake.nix
+```
+
+It starts [losos-ghcr-cache](../crates/ghcr-cache) at
+`http://127.0.0.1:8787` for the rest of the job and tells Nix to ask it, with
+the public keys `flake.nix` names in `nixConfig`. No hosted cache takes part,
+and nothing has to be compiled first. Nix then ignores the flake's own
+settings, since the caches named there are for people's computers. When the
+program does not start, the job warns and Nix asks those after all.
+
+A job that publishes can save the paths in a Postgres afterwards with
+`losos-ghcr-cache-list`, for a hosted cache to read when it starts.
 
 ## GitHub Actions compatibility
 

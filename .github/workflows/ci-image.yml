@@ -7,6 +7,10 @@ on:
     paths:
       - ci/**
       - nix/ci-image.nix
+      - nix/ci-cache.*
+      - nix/ghcr-cache.nix
+      - crates/ghcr-cache/**
+      - crates/ghcr-cache-core/**
       - flake.nix
       - flake.lock
       - .github/workflows/ci-image.yml
@@ -15,6 +19,10 @@ on:
     paths:
       - ci/**
       - nix/ci-image.nix
+      - nix/ci-cache.*
+      - nix/ghcr-cache.nix
+      - crates/ghcr-cache/**
+      - crates/ghcr-cache-core/**
       - flake.nix
       - flake.lock
       - .github/workflows/ci-image.yml
@@ -96,6 +104,10 @@ jobs:
             chown 65534:65534 /tmp/other-owned
             git init -q /tmp/other-owned
             git -C /tmp/other-owned status --short
+            echo "{ nixConfig.extra-trusted-public-keys = [ \"key-1:AAAA\" ]; }" > /tmp/flake.nix
+            losos-ci-cache ghcr.io/losos-project/desktop/nix-cache /tmp/flake.nix
+            curl -fsS http://127.0.0.1:8787/nix-cache-info
+            grep -Fx "extra-trusted-public-keys = key-1:AAAA" /etc/nix/nix.conf
           '
       - name: Log in to GHCR
         if: github.event_name != 'pull_request'
