@@ -15,8 +15,7 @@ impl Files<'_> {
     pub fn read(&self, path: &str) -> Result<Vec<u8>, Error> {
         let a = self.resolve(path, false)?;
         let mut options = std::fs::OpenOptions::new();
-        let mut f = Files::open_nofollow(&a.path, options.read(true))
-            .map_err(|e| Files::io_error(&e, path))?;
+        let mut f = Files::open_regular(&a.hold(None)?, options.read(true), path)?;
         let max = Bound::MaxRead.bytes_u64();
         let mut out = Vec::new();
         f.by_ref()
@@ -36,8 +35,7 @@ impl Files<'_> {
     pub fn read_tail(&self, path: &str, max: u32) -> Result<Vec<u8>, Error> {
         let a = self.resolve(path, false)?;
         let mut options = std::fs::OpenOptions::new();
-        let mut f = Files::open_nofollow(&a.path, options.read(true))
-            .map_err(|e| Files::io_error(&e, path))?;
+        let mut f = Files::open_regular(&a.hold(None)?, options.read(true), path)?;
         let size = f.metadata().map_err(|e| Files::io_error(&e, path))?.len();
         let max = u64::from(max).min(Bound::MaxRead.bytes_u64());
         if size > max {
@@ -57,8 +55,9 @@ impl Files<'_> {
     /// Denied, or not found.
     pub fn read_dir(&self, dir: &str) -> Result<Vec<Entry>, Error> {
         let a = self.resolve(dir, false)?;
+        let (_open, folder) = a.enter()?;
         let mut out = Vec::new();
-        for entry in std::fs::read_dir(&a.path).map_err(|e| Files::io_error(&e, dir))? {
+        for entry in std::fs::read_dir(folder).map_err(|e| Files::io_error(&e, dir))? {
             let entry = entry.map_err(|e| Files::io_error(&e, dir))?;
             let kind = entry
                 .file_type()
@@ -79,7 +78,8 @@ impl Files<'_> {
     /// Denied, or not found.
     pub fn stat(&self, path: &str) -> Result<Metadata, Error> {
         let a = self.resolve(path, false)?;
-        let m = std::fs::symlink_metadata(&a.path).map_err(|e| Files::io_error(&e, path))?;
+        let m = std::fs::symlink_metadata(a.hold(None)?.path())
+            .map_err(|e| Files::io_error(&e, path))?;
         Ok(Metadata {
             kind: Files::kind_of(m.file_type()),
             size: m.len(),
