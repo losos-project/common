@@ -10,6 +10,7 @@ cargo losos-rules --clippy --workspace --all-targets
 cargo losos-rules --bare               # build the no_std crates with no std to link
 cargo losos-rules --update             # record that old findings went away
 cargo losos-rules --init               # first run in a repository
+cargo losos-rules --design             # the design rules; also FILE..., --update, --init
 ```
 
 ## Clippy
@@ -58,6 +59,59 @@ code:
 [package.metadata.losos]
 unsafe = "libpam"
 ```
+
+## The design rules
+
+`--design` is a run of its own, so a repository can hold the design rules and
+not yet the code rules. It reads the Rust code without its tests, and the
+strings and styles of JavaScript, TypeScript, Python and CSS.
+
+| Rule | What it finds | Instead |
+| ---- | ------------- | ------- |
+| `gray-text` | the theme's muted colour, `Color::Muted`, `.dim()`, a text colour made to fade | the text colour; an app's description, a disabled item and the hint in an empty field have one widget each |
+| `fixed-size` | a number in `px` or rems for a gap, padding, margin, height or letter size; `gap_2()`, `text_sm()` | `Measure::space`, `Measure::text`, `Measure::control`, which are smaller without a touchscreen |
+| `fixed-color` | `rgb(0x..)`, `hsla(0.1, ..)`, `gpui::white()`, `"#rrggbb"`; in CSS, a colour outside a custom property | the theme |
+| `fixed-font` | `font_family("..")`; in CSS, a font outside a custom property | the theme |
+| `bare-scroll` | `overflow_y_scroll()` and the like | `ScrollArea`, which shows its bar |
+| `own-frame` | `border_1()`, `shadow_md()` | nothing; a warning and a field get theirs from the kit |
+| `tick-box` | `Checkbox`, `Role::CheckBox` | `Switch` |
+| `hardcoded-address` | a URL with its host, an IP address | a setting, or what the system says |
+| `hardcoded-path` | an absolute path, but for `/proc`, `/sys`, `/dev` and files like `/etc/os-release` that are in one place everywhere | a setting, XDG, systemd's directories, `PATH` |
+| `hardcoded-name` | a name from the list of the repository | what the list says |
+| `unwanted-crate` | a dependency the repository gave up | what the list says |
+
+`nix/design-rules.json` has what only the repository can say. The check runs in
+`lib.codeChecks` where this file exists.
+
+```json
+{
+  "exclude": ["crates/vendored/"],
+  "names": { "flathub": "ask Flatpak which remotes there are" },
+  "crates": { "egui": "the interface is GPUI" }
+}
+```
+
+A rule named under `waiting`, with what it waits for, only informs.
+
+`nix/design-rules/<crate>.json` has what may break a rule. `old` was there when
+the rules came: a count may fall and never rise, and `--update` lowers it and
+follows code that moved. `allowed` is what a rule does not mean, with the
+reason, for a file or a folder; without `most` it holds for any number. Scripts
+and styles are in `scripts.json`.
+
+```json
+{
+  "allowed": {
+    "crates/kit/src/hint.rs": {
+      "gray-text": { "why": "the hint in an empty field", "most": 1 }
+    }
+  },
+  "old": { "crates/kit/src/page.rs": { "fixed-size": 4 } }
+}
+```
+
+What no program can judge, such as whether a question belongs in a dialog, is
+not here.
 
 ## Installing
 

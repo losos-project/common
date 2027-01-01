@@ -1,7 +1,8 @@
 # The checks every repository of this family has: rustfmt, the code rules,
 # clippy and the tests over its Cargo workspace, every code rule
-# (check-code.ts) and the formatting of its Nix files. The flake exposes it
-# as `lib.codeChecks`, so a repository gets all of them from its flake input:
+# (check-code.ts), the formatting of its Nix files, and the design rules in a
+# repository with a nix/design-rules.json. The flake exposes it as
+# `lib.codeChecks`, so a repository gets all of them from its flake input:
 #
 #   checks.x86_64-linux = common.lib.codeChecks { inherit pkgs; src = self; };
 { common }:
@@ -27,6 +28,9 @@ pkgs.lib.optionalAttrs (builtins.pathExists "${src}/Cargo.lock") {
       ;
     tools = pkgs.lib.optional usesPackage common.packages.${system}.cargo-losos-rules;
   };
+}
+// pkgs.lib.optionalAttrs (builtins.pathExists "${src}/nix/design-rules.json") {
+  design-rules = import ./design-check.nix { inherit common; } { inherit pkgs src; };
 }
 // {
   code-rules = import ./code-rules.nix {

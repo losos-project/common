@@ -16,7 +16,7 @@ pub(crate) struct TestCode {
 }
 
 impl TestCode {
-    /// Reads every file that mentions `cfg(test)` for its test modules.
+    /// Reads every file that mentions a `cfg` with `test` for its test modules.
     pub(crate) fn find(workspace: &Workspace, files: &[PathBuf]) -> TestCode {
         let roots: BTreeSet<&Path> = workspace
             .packages()
@@ -32,7 +32,7 @@ impl TestCode {
             let Ok(text) = std::fs::read_to_string(path) else {
                 continue;
             };
-            if !text.contains("cfg(test)") {
+            if !text.contains("cfg(test)") && !text.contains("cfg(all(") {
                 continue;
             }
             let Ok(file) = syn::parse_file(&text) else {
@@ -64,7 +64,7 @@ impl TestCode {
             let name = module.ident.to_string();
             match &module.content {
                 Some((_, inner)) => self.scan_items(inner, &dir.join(&name), file_dir),
-                None if Attributes::new(&module.attrs).is_cfg_test() => {
+                None if Attributes::new(&module.attrs).needs_test() => {
                     if let Some(path) = Attributes::new(&module.attrs).path() {
                         self.files.insert(file_dir.join(path));
                     }

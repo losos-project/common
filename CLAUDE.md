@@ -21,6 +21,9 @@ Code shared by LosOS (dasmatus/losos) and LosOS Desktop
   function a method (main and tests exempt); enums, not
   constants; doc comments at most five lines; no dependency that is not
   needed.
+- No hardcoding: an address, a path or a name that the system knows is a
+  setting or is asked for. `cargo losos-rules --design` holds this and the
+  design rules (`crates/cargo-losos-rules/README.md`).
 - TypeScript: short doc comments, enums instead of SCREAMING_CASE constants, no
   open fields of a class, tests in test files, and nothing from `node:` that
   Bun has itself. In every text file: no em dash, no link to an agent's
