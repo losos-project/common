@@ -1,0 +1,8 @@
+{
+  "modules/secure-boot/default.nix": {
+    "em-dash": 1
+  },
+  "modules/secure-boot/uki.nix": {
+    "em-dash": 1
+  }
+}

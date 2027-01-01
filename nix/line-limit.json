@@ -1,0 +1,15 @@
+{
+  "limit": 200,
+  "exclude": [
+    "\\.md$",
+    "\\.json$",
+    "\\.lock$",
+    "\\.patch$",
+    "\\.(png|jpe?g|gif|webp|ico|icns|svg|woff2?|ttf|otf|wasm|flac|gpg)$",
+    "(^|/)LICENSE[^/]*$",
+    "^LICENSES/"
+  ],
+  "baseline": {
+    ".github/workflows/ci-image.yml": 201
+  }
+}
