@@ -1,0 +1,11 @@
+{
+  "modules/branding/options.nix": {
+    "em-dash": 1
+  },
+  "modules/branding/ringtone/render.py": {
+    "em-dash": 1
+  },
+  "modules/branding/ringtone/score.py": {
+    "em-dash": 1
+  }
+}

@@ -9,7 +9,10 @@ Code shared by LosOS (dasmatus/losos) and LosOS Desktop
   `nixos-rebuild --impure` and keeps a tmpfs root; Desktop is an image with
   a verity `/usr` updated by systemd-sysupdate and has no Nix on the
   machine. A difference becomes an option, documented on the option.
-- Every source file stays within 200 lines (`tools/check-lines`). Split by
+- The code rules are LosOS's. `bun nix/check-code.ts` checks every one of them
+  (also the `code-rules` workflow and flake check), and the `pr-rules` workflow
+  reads each pull request.
+- Every source file stays within 200 lines (`nix/check-lines.ts`). Split by
   purpose, never mechanically.
 - Rust: one Cargo workspace; `unsafe_code = "forbid"`; clippy `all`,
   `pedantic`, `perf` and `too_many_lines` denied by
@@ -18,13 +21,24 @@ Code shared by LosOS (dasmatus/losos) and LosOS Desktop
   function a method (main and tests exempt); enums, not
   constants; doc comments at most five lines; no dependency that is not
   needed.
+- TypeScript: short doc comments, enums instead of SCREAMING_CASE constants, no
+  open fields of a class, tests in test files, and nothing from `node:` that
+  Bun has itself. In every text file: no em dash, no link to an agent's
+  session, no comment that silences a linter (`nix/check-rules.ts`).
+- No film, sound, office document, archive or disk image; one `Cargo.lock`; a
+  new dependency only with its reason under `why` in `nix/tree-rules.json`
+  (`nix/check-tree.ts`).
+- What was there before is listed in `nix/*.json` and `nix/rule-debt/`. Never
+  add to a list or raise a number by hand: `nix/check-baselines.ts` compares
+  each with main's. After a cleanup, `--update` writes the lower numbers down.
 - Lint only with Cargo and Bun. No other linters or type checkers.
 - Conventional Commits. No `Co-Authored-By`, `Generated with` or session
   links in commits, PR text or branch names.
 - Run `nix fmt` and `nix flake check` before pushing; CI runs the same and
   is not to be skipped.
 - Pull requests follow `.github/pull_request_template.md`, every section
-  filled.
+  filled. Try a draft with `bun .github/scripts/pr-rules.ts --file BODY.md
+  "TITLE"`.
 - Only local or self-hosted services. Nothing here may depend on a hosted
   inference or other external service.
 
