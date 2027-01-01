@@ -3,12 +3,16 @@
 //! A [`Redactor`] finds secrets ([`Redactor::find`]) and hides them in a
 //! line ([`Redactor::line`]). The [`Source`] says where the text came from:
 //! OCR of a screen, which is forgiven its mistakes, or a log line, which is not.
+#![no_std]
+
+extern crate alloc;
 
 mod check;
 mod clean;
 mod found;
 mod kind;
 mod pattern;
+mod pattern_named;
 mod pattern_personal;
 mod pattern_token;
 mod random;

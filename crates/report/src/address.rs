@@ -21,14 +21,20 @@ impl<'a> Word<'a> {
         if self.is_email() {
             return Some(("[e-mail]", ""));
         }
-        let lower = self.0.to_lowercase();
-        if [".onion", ".b32.i2p"]
-            .iter()
-            .any(|end| lower.ends_with(end))
-        {
-            return Some(("[hidden address]", ""));
+        if let Some(after) = self.hidden_rest() {
+            return Some(("[hidden address]", after));
         }
         self.is_long_hex().then_some(("[hex]", ""))
+    }
+
+    /// A URL cut into what comes before its host, the host with its port,
+    /// and the path: an address in a URL is as much of one as a bare one.
+    pub(crate) fn url(&self) -> Option<(&'a str, Word<'a>, &'a str)> {
+        let after = self.0.find("://")? + "://".len();
+        let authority = self.0[after..].split('/').next().unwrap_or("");
+        let host = after + authority.rfind('@').map_or(0, |at| at + 1);
+        let path = after + authority.len();
+        Some((&self.0[..host], Word(&self.0[host..path]), &self.0[path..]))
     }
 
     fn is_mac(&self) -> bool {
@@ -37,6 +43,16 @@ impl<'a> Word<'a> {
             && parts
                 .iter()
                 .all(|p| p.len() == 2 && p.bytes().all(|b| b.is_ascii_hexdigit()))
+    }
+
+    /// When the word is a Tor or I2P name, the `:port` after it.
+    fn hidden_rest(&self) -> Option<&'a str> {
+        let (name, after) = self.0.split_at(self.0.rfind(':').unwrap_or(self.0.len()));
+        let name = name.to_lowercase();
+        [".onion", ".b32.i2p"]
+            .iter()
+            .any(|end| name.ends_with(end) && !name.contains("://"))
+            .then_some(after)
     }
 
     /// When the word is an IPv4 address, with or without a `:port` or

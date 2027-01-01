@@ -85,15 +85,24 @@ in
         // The service manages units without asking anyone: it has already
         // asked polkit about its caller (org.losos1.system.*) before it
         // does. Not the units that would make that a way to root, and it
-        // does not take away the ones that have to stay up.
+        // does not take away the ones that have to stay up. Only its four
+        // verbs on a unit that is there: systemd asks about the same action
+        // for a unit with a command of the caller's choosing (a transient
+        // one, which only the message tells apart), for kill, clean and
+        // set-property, and with no unit at all for some calls.
         polkit.addRule(function (action, subject) {
           var neverStart = [${quoted cfg.neverStart}];
           var neverStop = [${quoted cfg.neverStop}];
           var unit = action.lookup("unit");
-          var stays = ["start", "reload"].indexOf(action.lookup("verb")) >= 0;
+          var verb = action.lookup("verb");
+          var message = action.lookup("polkit.message") || "";
+          var stays = ["start", "reload"].indexOf(verb) >= 0;
           if (
             action.id === "org.freedesktop.systemd1.manage-units" &&
             subject.user === "${account}" &&
+            unit &&
+            ["start", "stop", "restart", "reload"].indexOf(verb) >= 0 &&
+            message.indexOf("transient") < 0 &&
             neverStart.indexOf(unit) < 0 &&
             (stays || neverStop.indexOf(unit) < 0)
           ) {

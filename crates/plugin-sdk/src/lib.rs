@@ -22,6 +22,9 @@
 //! One call is one fresh instance: statics start empty every time, so
 //! anything that must outlive a call goes in a file, the [`Cache`] or a job.
 
+// The generated bindings name it.
+extern crate alloc;
+
 #[doc(hidden)]
 pub mod bindings {
     losos_wit_bindgen::generate!({

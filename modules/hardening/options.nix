@@ -49,6 +49,16 @@ in
         `tsx=off` and the rest), so a later default cannot drop them. SMT
         stays on; see `nosmt`.
       '';
+      protectProcessMemory = off ''
+        `proc_mem.force_override=never`: a write through /proc/PID/mem keeps
+        to the page protections, so a process cannot patch read-only code.
+        Takes that way from debuggers too.
+      '';
+      disable32Bit = off ''
+        `ia32_emulation=0` on x86_64: no 32-bit system calls. 32-bit
+        programs stop running, in containers too and most of Steam's games
+        among them; virtual machines are not affected.
+      '';
     };
 
     lockdown = mkOption {
@@ -129,14 +139,14 @@ in
     sysctls = on ''
       KSPP sysctls: kernel pointers and logs hidden even from root, perf and
       ptrace restricted, SysRq off, userfaultfd and line discipline
-      autoloading closed, protected links, FIFOs and files, full ASLR, and
-      core dumps that go nowhere.
+      autoloading closed, protected links, FIFOs and files, full ASLR with
+      the most mmap bits x86-64 has, and core dumps that go nowhere.
     '';
 
     network = {
       enable = on ''
-        No source routing, no ICMP redirects, SYN cookies, and broadcast and
-        bogus ICMP ignored. `send_redirects` and `ip_forward` are left alone,
+        No source routing, no ICMP redirects, SYN cookies, stray resets of
+        closing connections (RFC 1337), broadcast and bogus ICMP ignored. `send_redirects` and `ip_forward` are left alone,
         so a machine running a container network can still forward.
       '';
       reversePathFilter = mkOption {
