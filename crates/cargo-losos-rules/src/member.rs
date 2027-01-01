@@ -106,6 +106,13 @@ impl Member {
             .any(|dependency| dependency.kind.is_none() && dependency.name == name)
     }
 
+    /// Every crate named in a dependency table, for whatever it is needed.
+    pub(crate) fn dependencies(&self) -> impl Iterator<Item = &str> {
+        self.dependencies
+            .iter()
+            .map(|dependency| dependency.name.as_str())
+    }
+
     /// Every library and program. A procedural macro runs in the compiler,
     /// and tests, examples and build scripts on the developer's machine.
     pub(crate) fn shipped(&self) -> impl Iterator<Item = &Target> {

@@ -1,0 +1,7 @@
+{
+  "old": {
+    "crates/libvirt/src/connection.rs": {
+      "hardcoded-path": 2
+    }
+  }
+}

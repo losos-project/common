@@ -1,8 +1,8 @@
-//! `cargo losos-rules`: the code rules over every member of the workspace.
-//! With files named it checks only those. `--init` records what already
-//! breaks them in nix/cargo-rules.json and nix/rule-debt, `--update` lowers
-//! that record after a fix, `--bare` builds the `no_std` crates for a target
-//! that has no std, and `--clippy` runs Clippy with the rules kept here.
+//! `cargo losos-rules`: the code rules over every member of the workspace, or
+//! over the files named. `--init` records what already breaks them, `--update`
+//! lowers that record after a fix, `--bare` builds the `no_std` crates for a
+//! target that has no std, `--clippy` runs Clippy with the rules kept here, and
+//! `--design` checks the design rules instead.
 
 mod args;
 mod attrs;
@@ -11,6 +11,7 @@ mod baseline;
 mod c_crate;
 mod clippy;
 mod debt;
+mod design;
 mod docs;
 mod fields;
 mod gate;
@@ -30,5 +31,9 @@ mod tests;
 
 fn main() -> anyhow::Result<()> {
     let args = args::Args::parse(std::env::args().skip(1))?;
-    gate::Gate::run(&args)
+    if args.design() {
+        design::DesignGate::run(&args)
+    } else {
+        gate::Gate::run(&args)
+    }
 }
