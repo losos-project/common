@@ -19,6 +19,7 @@ models. Where the systems differ, it takes an option instead of guessing.
 | [`crates/public-address`](crates/public-address) (`losos-public-address`): whether an IP address is on the public internet, by IANA's special-purpose registries, for a service that connects where a stranger says; NAT64 and IPv4-mapped addresses are judged by the IPv4 address inside | Rust crate, `no_std`, no dependencies | meant for LosOS's registrar and forum and Desktop's `losos-netd`, which each have a copy |
 | [`crates/logs`](crates/logs) (`losos-logs`): a machine's journal for an admin page, read through journalctl and redacted by `losos-redact` before search (never `--grep`), downloads, and the `/internal/logs/excerpt` contract that refuses forwarded requests; no web framework, and the sign-in behind a `Gate` each caller implements | Rust crate | LosOS's `losos-logs` |
 | `crates/plugin-host` (`losos-plugin-host`): runs WebAssembly plugins loaded only from a sealed, read-only directory, checking every import against the plugin's manifest, with no WASI. The caller names the trusted root and itself, and answers for its own routes and section checks (`Host`) | Rust crate | LosOS's lososd |
+| [`crates/plugin-run`](crates/plugin-run) (`losos-plugin-run`): runs one plugin's start work once and ends, for a system without lososd: loads the plugin through `losos-plugin-host`, runs each timer that has no `every`, and answers with its exit code. The trusted root and the directory are arguments | Rust program, flake package | Desktop |
 | `crates/plugin-sdk` (`losos-plugin`): what a plugin is written against, the host's imports as plain Rust; built for `wasm32-unknown-unknown`, which the flake's gate lints too | Rust crate | LosOS's plugins |
 | `wit` (`losos:plugin@0.1.0`): the contract between the plugin host and its plugins; both crates read it through a `wit` link | WIT package | the two crates above |
 | [`crates/wit-bindgen`](crates/wit-bindgen) (`losos-wit-bindgen`): wit-bindgen's `generate!` for the plugin crates, with lifted lists and strings rebuilt through a boxed slice instead of `Vec::from_raw_parts` | Rust proc-macro crate | LosOS's plugin crates |
@@ -34,7 +35,7 @@ models. Where the systems differ, it takes an option instead of guessing.
 | [`modules/backup`](modules/backup) (`losos.common.backup`): restic backup and restore scripts a system runs as its own jobs: the bucket from a credential, filtered to known names, the password from `RESTIC_PASSWORD_FILE`, paths, excludes, shell hooks to stage databases, open and close an encrypted folder and put staged files back, units stopped and started around a restore | NixOS module. Eval check and a backup and restore round trip in the build sandbox | LosOS |
 | [`crates/mdx`](crates/mdx) (`losos-mdx`): MDX and Markdown to sanitized HTML with nothing run: a fixed component set, no expressions or imports, an allowlist over the output, equations as MathML and charts as SVG, Obsidian-style notes and pages of placed blocks; with `wasm`, the same contract for a browser through wasm-bindgen | Rust crate, also built to wasm32 | LosOS's document plugin, Notes, the knowledge bases and Office |
 | [`crates/install`](crates/install) (`losos-install-core`): an unattended NixOS install planned as data: disk detection over `lsblk --json`, the key file as 2048 random bytes in 4096 hex characters, TPM2 enrolment with `--tpm2-pcrs=` or a Clevis policy over Tang, disko, the store bind, the key copies, `nixos-install` from a flake or an offline closure, and the configuration laid as a git repository; commands run through a `Runner` each system gives | Rust crate | LosOS's `losos-ctl install`; Desktop's offline `losos-installer` |
-| [`crates/cargo-losos-rules`](crates/cargo-losos-rules) (`cargo-losos-rules`): `cargo losos-rules`, the code rules over a workspace (methods only, no constants, short docs, no allow, no unsafe, private fields, tests in their own files, `no_std` by default) and `cargo losos-rules --clippy`, clippy with one set of denied lints; each repository keeps the list of its own old findings, which may only fall | Rust crate, Cargo subcommand and flake package | this repo's gate, LosOS, Desktop |
+| [`crates/cargo-losos-rules`](crates/cargo-losos-rules) (`cargo-losos-rules`): `cargo losos-rules`, the code rules over a workspace (methods only, no constants, short docs, no allow, no unsafe, private fields, tests in their own files, `no_std` by default) and `cargo losos-rules --clippy`, clippy with one set of denied lints; each repository keeps the list of its own old findings, which may only fall. `cargo losos-rules --design` holds the design rules and finds what is hardcoded | Rust crate, Cargo subcommand and flake package | this repo's gate, LosOS, Desktop |
 | `modules/branding`: the salmon, the palette, the boot pictures (drawn from the system's own `mark`), a Plymouth boot screen, a GRUB theme and the start-up sound, as `losos.common.branding`; `lib.branding` for the salmon and palette alone | NixOS module | LosOS, LosOS Desktop |
 | [`modules/boot`](modules/boot) (`losos.common.boot`): GRUB on UEFI or BIOS with a removable fallback copy, systemd stage 1 with its kernel modules, TPM2, LVM, the optional latest kernel and an initrd key file | NixOS module. Eval checks in `checks.nix` | LosOS, Desktop |
 | [`modules/live-branding`](modules/live-branding) (`losos.common.liveBranding`): what the installer medium calls itself: the distro id, volume label, file name, host name, boot splash, syslinux menu, console banner and os-release, with the name and text as options | NixOS module. Eval checks in `checks.nix` | LosOS's installer ISO |
@@ -80,6 +81,12 @@ formatting over your own source):
 
 ```nix
 checks.x86_64-linux = common.lib.codeChecks { inherit pkgs; src = self; };
+```
+
+For the design rules alone:
+
+```nix
+design-rules = common.lib.designCheck { inherit pkgs; src = self; };
 ```
 
 ## A new repository

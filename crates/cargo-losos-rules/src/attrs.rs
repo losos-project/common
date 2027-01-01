@@ -21,6 +21,28 @@ impl<'a> Attributes<'a> {
         })
     }
 
+    /// [`Self::is_cfg_test`], or tests for some systems only, as
+    /// `#[cfg(all(test, unix))]` has them.
+    pub(crate) fn needs_test(&self) -> bool {
+        self.is_cfg_test()
+            || self.0.iter().any(|attr| {
+                attr.path().is_ident("cfg")
+                    && attr
+                        .parse_args_with(Self::all_of)
+                        .is_ok_and(|parts| parts.iter().any(|part| part.path().is_ident("test")))
+            })
+    }
+
+    /// The conditions of `all(..)`.
+    fn all_of(input: syn::parse::ParseStream) -> syn::Result<Punctuated<Meta, Token![,]>> {
+        let list: syn::MetaList = input.parse()?;
+        if list.path.is_ident("all") {
+            list.parse_args_with(Punctuated::parse_terminated)
+        } else {
+            Err(input.error("not `all`"))
+        }
+    }
+
     /// A test function: `#[test]`, `#[tokio::test]`, `#[wasm_bindgen_test]`,
     /// `#[rstest]`, `#[test_case(..)]` and the like.
     pub(crate) fn is_test_function(&self) -> bool {

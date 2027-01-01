@@ -74,6 +74,20 @@ impl Workspace {
         Ok(found)
     }
 
+    /// Of the files named, the members' Rust files.
+    pub(crate) fn pick(&self, named: &[PathBuf], excluded: &[String]) -> Vec<PathBuf> {
+        named
+            .iter()
+            .filter_map(|path| std::fs::canonicalize(path).ok())
+            .filter(|path| {
+                self.member_of(path).is_some()
+                    && path.extension().is_some_and(|ext| ext == "rs")
+                    && !self.is_excluded(path, excluded)
+                    && !path.components().any(|part| part.as_os_str() == "target")
+            })
+            .collect()
+    }
+
     /// The text of every `.rs` file of `member`.
     pub(crate) fn sources(&self, member: &Member, excluded: &[String]) -> Result<Vec<String>> {
         let mut found = Vec::new();

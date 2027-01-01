@@ -104,7 +104,7 @@ impl Gate {
         let files = if named.is_empty() {
             all
         } else {
-            self.pick(named)
+            self.workspace.pick(named, self.baseline.exclude())
         };
         for path in files {
             self.check_file(&path, test_code.contains(&path))?;
@@ -143,24 +143,6 @@ impl Gate {
             self.report.add(&file, &findings, &self.baseline);
         }
         Ok(())
-    }
-
-    /// Of the files named, the members' Rust files.
-    fn pick(&self, named: &[PathBuf]) -> Vec<PathBuf> {
-        let mut files = Vec::new();
-        for path in named {
-            let Ok(path) = std::fs::canonicalize(path) else {
-                continue;
-            };
-            if self.workspace.member_of(&path).is_some()
-                && path.extension().is_some_and(|ext| ext == "rs")
-                && !self.workspace.is_excluded(&path, self.baseline.exclude())
-                && !path.components().any(|part| part.as_os_str() == "target")
-            {
-                files.push(path);
-            }
-        }
-        files
     }
 
     fn check_file(&mut self, path: &Path, in_tests: bool) -> Result<()> {
