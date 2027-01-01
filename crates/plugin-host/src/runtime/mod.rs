@@ -1,7 +1,10 @@
 //! The loaded plugins and their routes.
 
 mod call;
+mod code;
 mod load;
+
+pub use code::Code;
 
 use crate::bindings::PluginPre;
 use crate::imports::{Cache, HostState, Locks};
