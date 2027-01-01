@@ -35,7 +35,7 @@ models. Where the systems differ, it takes an option instead of guessing.
 | [`modules/backup`](modules/backup) (`losos.common.backup`): restic backup and restore scripts a system runs as its own jobs: the bucket from a credential, filtered to known names, the password from `RESTIC_PASSWORD_FILE`, paths, excludes, shell hooks to stage databases, open and close an encrypted folder and put staged files back, units stopped and started around a restore | NixOS module. Eval check and a backup and restore round trip in the build sandbox | LosOS |
 | [`crates/mdx`](crates/mdx) (`losos-mdx`): MDX and Markdown to sanitized HTML with nothing run: a fixed component set, no expressions or imports, an allowlist over the output, equations as MathML and charts as SVG, Obsidian-style notes and pages of placed blocks; with `wasm`, the same contract for a browser through wasm-bindgen | Rust crate, also built to wasm32 | LosOS's document plugin, Notes, the knowledge bases and Office |
 | [`crates/install`](crates/install) (`losos-install-core`): an unattended NixOS install planned as data: disk detection over `lsblk --json`, the key file as 2048 random bytes in 4096 hex characters, TPM2 enrolment with `--tpm2-pcrs=` or a Clevis policy over Tang, disko, the store bind, the key copies, `nixos-install` from a flake or an offline closure, and the configuration laid as a git repository; commands run through a `Runner` each system gives | Rust crate | LosOS's `losos-ctl install`; Desktop's offline `losos-installer` |
-| [`crates/cargo-losos-rules`](crates/cargo-losos-rules) (`cargo-losos-rules`): `cargo losos-rules`, the code rules over a workspace (methods only, no constants, short docs, no allow, no unsafe, private fields, tests in their own files, `no_std` by default) and `cargo losos-rules --clippy`, clippy with one set of denied lints; each repository keeps the list of its own old findings, which may only fall | Rust crate, Cargo subcommand and flake package | this repo's gate, LosOS, Desktop |
+| [`crates/cargo-losos-rules`](crates/cargo-losos-rules) (`cargo-losos-rules`): `cargo losos-rules`, the code rules over a workspace (methods only, no constants, short docs, no allow, no unsafe, private fields, tests in their own files, `no_std` by default) and `cargo losos-rules --clippy`, clippy with one set of denied lints; each repository keeps the list of its own old findings, which may only fall. `cargo losos-rules --design` holds the design rules and finds what is hardcoded | Rust crate, Cargo subcommand and flake package | this repo's gate, LosOS, Desktop |
 | `modules/branding`: the salmon, the palette, the boot pictures (drawn from the system's own `mark`), a Plymouth boot screen, a GRUB theme and the start-up sound, as `losos.common.branding`; `lib.branding` for the salmon and palette alone | NixOS module | LosOS, LosOS Desktop |
 | [`modules/boot`](modules/boot) (`losos.common.boot`): GRUB on UEFI or BIOS with a removable fallback copy, systemd stage 1 with its kernel modules, TPM2, LVM, the optional latest kernel and an initrd key file | NixOS module. Eval checks in `checks.nix` | LosOS, Desktop |
 | [`modules/live-branding`](modules/live-branding) (`losos.common.liveBranding`): what the installer medium calls itself: the distro id, volume label, file name, host name, boot splash, syslinux menu, console banner and os-release, with the name and text as options | NixOS module. Eval checks in `checks.nix` | LosOS's installer ISO |
@@ -81,6 +81,12 @@ and Nix formatting over your own source):
 
 ```nix
 checks.x86_64-linux = common.lib.codeChecks { inherit pkgs; src = self; };
+```
+
+For the design rules alone:
+
+```nix
+design-rules = common.lib.designCheck { inherit pkgs; src = self; };
 ```
 
 ## A new repository

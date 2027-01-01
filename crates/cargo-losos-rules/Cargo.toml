@@ -4,7 +4,7 @@
 # (nix/cargo-rules.json and nix/rule-debt).
 [package]
 name = "cargo-losos-rules"
-version = "0.2.0"
+version = "0.3.0"
 description = "Cargo extension enforcing LosOS's code rules: Clippy's lints, methods only, no constants, short docs, no allow, no unsafe"
 edition.workspace = true
 license.workspace = true
@@ -17,6 +17,8 @@ path = "src/main.rs"
 
 [dependencies]
 anyhow = "1"
+# The line a span starts on, and the tokens of a macro.
+proc-macro2 = { version = "1", features = ["span-locations"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 syn = { version = "3", features = ["full", "visit"] }

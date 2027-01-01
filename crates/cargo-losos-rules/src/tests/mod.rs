@@ -5,6 +5,7 @@ mod baseline;
 mod c_crate;
 mod clippy;
 mod debt;
+mod design;
 mod docs;
 mod fields;
 mod inline_tests;

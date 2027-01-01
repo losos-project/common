@@ -67,6 +67,8 @@
 
       # The checks a repository of this family runs over its own source.
       lib.codeChecks = import ./nix/code-checks.nix { common = self; };
+      # The design rules alone.
+      lib.designCheck = import ./nix/design-check.nix { common = self; };
 
       # `nix flake init -t`: a new repository with those checks and CI.
       templates.default = {
