@@ -1,6 +1,6 @@
 //! What each rule takes from a match: the value, not always the label.
 
-use std::ops::Range;
+use core::ops::Range;
 
 use regex::Regex;
 
@@ -29,7 +29,7 @@ impl Rule {
         match self {
             Self::Labelled => Self::scan_labelled(re, text, sink),
             Self::Scheme => Self::scan_scheme(re, text, sink),
-            Self::Named => Self::scan_named(re, text, sink),
+            Self::Named | Self::Flag => Self::scan_named(re, text, sink),
             _ => self.scan_prefixed(re, source, text, sink),
         }
     }
@@ -58,7 +58,9 @@ impl Rule {
 
     fn scan_named(re: &Regex, text: &str, sink: &mut Sink<'_>) {
         for c in re.captures_iter(text) {
-            if let (Some(label), Some(value)) = (c.get(1), c.get(3)) {
+            // One group for each way the value may be quoted.
+            let value = c.iter().skip(2).flatten().next();
+            if let (Some(label), Some(value)) = (c.get(1), value) {
                 sink.push(value.range(), Kind::of_label(label.as_str()));
             }
         }

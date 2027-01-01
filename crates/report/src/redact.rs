@@ -35,17 +35,30 @@ impl Private {
             let (core, sep) = word.split_at(end);
             // A trailing full stop or colon is the sentence's.
             let trimmed = core.trim_end_matches(['.', ':']);
-            match Word(trimmed).replacement() {
-                Some((stand_in, after)) => {
-                    out.push_str(stand_in);
-                    out.push_str(after);
-                }
-                None => out.push_str(&self.names_out(trimmed)),
-            }
+            self.word(trimmed, &mut out);
             out.push_str(&core[trimmed.len()..]);
             out.push_str(sep);
         }
         out
+    }
+
+    /// Adds `word` to `out` without what it says about the machine.
+    fn word(&self, word: &str, out: &mut String) {
+        if let Some((stand_in, after)) = Word(word).replacement() {
+            out.push_str(stand_in);
+            out.push_str(after);
+            return;
+        }
+        let url = Word(word).url();
+        let host = url.and_then(|(head, host, path)| Some((head, host.replacement()?, path)));
+        if let Some((head, (stand_in, port), path)) = host {
+            out.push_str(&self.names_out(head));
+            out.push_str(stand_in);
+            out.push_str(port);
+            out.push_str(&self.names_out(path));
+        } else {
+            out.push_str(&self.names_out(word));
+        }
     }
 
     /// `word` with each private name in it as `[name]`: a host name turns up

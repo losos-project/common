@@ -1,5 +1,7 @@
 //! Telling a random token from something written.
 
+use alloc::vec::Vec;
+
 /// What a character of a token is.
 #[derive(Clone, Copy, Eq, PartialEq)]
 enum Class {

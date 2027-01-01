@@ -1,5 +1,9 @@
 //! The regular expression of each rule.
 
+use alloc::borrow::ToOwned;
+use alloc::format;
+use alloc::string::String;
+
 use regex::Regex;
 
 use crate::{Source, rule::Rule};
@@ -12,7 +16,9 @@ impl Rule {
     fn pattern(self, source: Source) -> String {
         self.fixed_token()
             .or_else(|| self.fixed_personal())
-            .map_or_else(|| self.written(source), str::to_owned)
+            .map(str::to_owned)
+            .or_else(|| self.named())
+            .unwrap_or_else(|| self.written(source))
     }
 
     /// The patterns that differ with the source: OCR forgives a separator

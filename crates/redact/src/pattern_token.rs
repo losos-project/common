@@ -6,7 +6,9 @@ impl Rule {
     pub(crate) fn fixed_token(self) -> Option<&'static str> {
         Some(match self {
             Self::Pem => r"(?s)-----BEGIN [A-Z0-9 ]+-----.*?(?:-----END [A-Z0-9 ]+-----|\z)",
-            Self::Cookie => r"(?i)\b(set-cookie|cookie)(\s*:\s*)([^\r\n]+)",
+            Self::Cookie => {
+                r#"(?i)\b(set-cookie|cookie)((?:\\*["'])?\s*:\s*(?:\\*["'])?)([^\r\n]+)"#
+            }
             Self::Scheme => r"(?i)\b(bearer|basic|token)(\s+)([A-Za-z0-9._~+/=-]{8,})",
             // The box's own access and directory tokens, LosOS Login's, and
             // the services' an owner may paste, written exactly.
@@ -15,13 +17,8 @@ impl Rule {
                 r"glpat-|sk_live_|sk_test_|rk_live_|rk_test_|pk_live_|pk_test_|whsec_|",
                 r"xox[abeoprs]-|AKIA|ASIA|AGE-SECRET-KEY-1)(?P<tail>[A-Za-z0-9_\-]{8,})"
             ),
-            Self::Userinfo => r"[A-Za-z][A-Za-z0-9+.-]*://[^/\s:@]*:([^/\s@]+)@",
-            Self::Named => concat!(
-                r"(?i)\b((?:[a-z0-9]+[_.-])*(?:password|passwd|passphrase|secret|token|",
-                r"api[_-]?key|access[_-]?key|private[_-]?key|credentials?|signature|",
-                r"session[_-]?(?:id|token|key)|sessionid))",
-                r#"("?\s*[=:]\s*"?)([^\s"',;&}\]]+)"#
-            ),
+            // To the last `@`: a password may hold one.
+            Self::Userinfo => r"[A-Za-z][A-Za-z0-9+.-]*://[^/\s:@]*:([^/\s]+)@",
             Self::Jwt => r"\beyJ[A-Za-z0-9_\-]{5,}\.[A-Za-z0-9_\-]{5,}(?:\.[A-Za-z0-9_\-]*)?",
             // A word that says the value after it is secret, then `:` or `=`.
             // `GITHUB_TOKEN=`, `api key:` and OCR's `GITHUB TOKEN=` count, but

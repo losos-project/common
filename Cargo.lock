@@ -1917,6 +1917,7 @@ dependencies = [
 name = "losos-report-core"
 version = "0.1.0"
 dependencies = [
+ "losos-redact",
  "serde_json",
 ]
 

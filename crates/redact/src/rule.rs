@@ -1,5 +1,7 @@
 //! The rules that look for secrets, each with one regular expression.
 
+use alloc::vec::Vec;
+
 use regex::Regex;
 
 use crate::{Kind, Source, check::Check};
@@ -19,6 +21,8 @@ pub(crate) enum Rule {
     Userinfo,
     /// A `password=…` or `"token":"…"` field.
     Named,
+    /// A `--password …` option of a command line.
+    Flag,
     /// A JSON web token.
     Jwt,
     /// A word such as "Password:" and the rest of the line.
@@ -63,7 +67,7 @@ pub(crate) struct Plain {
 impl Rule {
     /// Every rule, in the order they run. `Hex` and `Base64` come last:
     /// they only take what no other rule has.
-    pub(crate) fn all() -> [Self; 22] {
+    pub(crate) fn all() -> [Self; 23] {
         [
             Self::Pem,
             Self::Cookie,
@@ -71,6 +75,7 @@ impl Rule {
             Self::Issued,
             Self::Userinfo,
             Self::Named,
+            Self::Flag,
             Self::Jwt,
             Self::Labelled,
             Self::Known,
@@ -103,7 +108,7 @@ impl Rule {
     /// labelled line to the end or OCR's random runs.
     fn applies(self, source: Source) -> bool {
         match self {
-            Self::Pem | Self::Scheme | Self::Named | Self::Hex | Self::Base64 => {
+            Self::Pem | Self::Scheme | Self::Named | Self::Flag | Self::Hex | Self::Base64 => {
                 source == Source::Log
             }
             Self::Labelled | Self::Run => source == Source::Screen,
@@ -116,7 +121,7 @@ impl Rule {
         match self {
             Self::Cookie => &[Kind::Cookie],
             Self::Userinfo => &[Kind::Password],
-            Self::Named => &[Kind::Password, Kind::Key],
+            Self::Named | Self::Flag => &[Kind::Password, Kind::Key],
             Self::Labelled => &[Kind::Password, Kind::Key, Kind::Card, Kind::Iban],
             Self::Email => &[Kind::Email],
             Self::Onion => &[Kind::Onion],
