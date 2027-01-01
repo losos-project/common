@@ -74,3 +74,11 @@ fn a_name_is_found_as_a_word() {
     assert!(settings.named_in("📄").is_some());
     assert_eq!(settings.named_in("myflathubs"), None);
 }
+
+#[test]
+fn a_check_mark_is_found_as_a_letter_and_as_an_icon() {
+    for text in ["✓", "☑ Done", "object-select-symbolic"] {
+        assert_eq!(breaks(text), Some(DesignRule::TickBox), "{text}");
+    }
+    assert_eq!(breaks("object-rotate-left"), None);
+}

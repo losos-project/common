@@ -1,5 +1,5 @@
 //! What a string in the code takes for granted: an address on a network, a
-//! path of one machine, or a colour.
+//! path of one machine, or a colour. And a check mark that it draws.
 
 use std::net::IpAddr;
 
@@ -21,6 +21,8 @@ impl<'a> Literal<'a> {
             Some(DesignRule::HardcodedAddress)
         } else if self.is_path() {
             Some(DesignRule::HardcodedPath)
+        } else if self.is_check_mark() {
+            Some(DesignRule::TickBox)
         } else {
             None
         }
@@ -32,6 +34,11 @@ impl<'a> Literal<'a> {
         self.0.strip_prefix('#').is_some_and(|digits| {
             matches!(digits.len(), 6 | 8) && digits.chars().all(|digit| digit.is_ascii_hexdigit())
         })
+    }
+
+    /// A check mark as a letter, or the name of its icon.
+    fn is_check_mark(&self) -> bool {
+        self.0.contains(['✓', '✔', '☑', '✅']) || self.0.starts_with("object-select")
     }
 
     fn holds_address(&self) -> bool {

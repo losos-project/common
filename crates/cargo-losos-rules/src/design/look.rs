@@ -1,5 +1,6 @@
 //! What one call says about the look: gray text, a colour or a font written
-//! out, a page that scrolls without a bar, a frame of its own, a tick box.
+//! out, a page that scrolls without a bar, a frame of its own, a tick box
+//! or a check mark.
 
 use syn::visit::{self, Visit};
 
@@ -57,7 +58,8 @@ impl Look {
         }
     }
 
-    /// The rule that naming `path` breaks: the theme's gray, or a tick box.
+    /// The rule that naming `path` breaks: the theme's gray, a tick box or a
+    /// check mark.
     pub(crate) fn path(path: &syn::Path) -> Option<DesignRule> {
         let called = Called::of(path);
         if called.is(&["muted_foreground"])
@@ -66,6 +68,7 @@ impl Look {
         {
             Some(DesignRule::GrayText)
         } else if called.is_of("Role", "CheckBox")
+            || called.is_of("IconName", "Check")
             || path
                 .segments
                 .iter()
