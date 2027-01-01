@@ -48,6 +48,17 @@ let
   #   nix build .#checks.x86_64-linux.system-control-defaults.vm
   vm = pkgs.testers.runNixOSTest (import ./vm-test.nix { inherit self; });
 
+  # The rules themselves, run by the engine polkit runs them with.
+  decisions = pkgs.runCommand "system-control-decisions" { nativeBuildInputs = [ pkgs.duktape ]; } ''
+    # The rule knows a transient unit by this message.
+    grep -F "Authentication is required to start transient unit" \
+      ${pkgs.systemd.src}/src/core/dbus-manager.c
+    cat ${./decisions.js} ${pkgs.writeText "rules.js" (rules protecting)} > all.js
+    echo 'decide();' >> all.js
+    duk all.js
+    touch $out
+  '';
+
   check =
     name: assertions:
     assert lib.all lib.id assertions;
@@ -56,6 +67,8 @@ let
     } "touch $out";
 in
 {
+  system-control-decisions = decisions;
+
   system-control-defaults = check "defaults" [
     (assertMsg defaults.users.users.losos-system.isSystemUser "the account is not a system user")
     (assertMsg (
