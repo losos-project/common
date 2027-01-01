@@ -24,6 +24,8 @@ pkgs.rustPlatform.buildRustPackage {
   nativeBuildInputs = [
     pkgs.clippy
     pkgs.rustfmt
+    # The plugin host sends its requests through it, in a test too.
+    pkgs.curl
   ]
   ++ tools;
   # Cargo writes a cache to its home. In CI, where builds run as root with no
