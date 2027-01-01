@@ -1,6 +1,7 @@
 //! Where the rules put what they find.
 
-use std::ops::Range;
+use alloc::vec::Vec;
+use core::ops::Range;
 
 use crate::{Found, Kind};
 

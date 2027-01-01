@@ -5,6 +5,8 @@ use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 
+use losos_redact::{Redactor, Source};
+
 use crate::redact::Private;
 
 /// Text as a report handles it.
@@ -38,10 +40,10 @@ pub trait ReportText {
     #[must_use]
     fn quoted(&self) -> String;
 
-    /// The text with MAC, IP and e-mail addresses, Tor and I2P names, long
-    /// runs of hex and each of `private` (a machine's name, its people)
-    /// replaced. A report is public; hardware names, versions and paths
-    /// stay, since they are what the report is for.
+    /// The text with passwords, keys and cookies, MAC, IP and e-mail
+    /// addresses, Tor and I2P names, long runs of hex and each of `private`
+    /// (a machine's name, its people) replaced. A report is public; hardware
+    /// names, versions and paths stay, since they are what it is for.
     #[must_use]
     fn redacted(&self, private: &[String]) -> String;
 }
@@ -109,6 +111,8 @@ impl ReportText for str {
     }
 
     fn redacted(&self, private: &[String]) -> String {
-        Private::new(private).redact(self)
+        // Secrets first, while the text still looks as it was written.
+        let text = Redactor::new(Source::Log).line(self);
+        Private::new(private).redact(&text)
     }
 }

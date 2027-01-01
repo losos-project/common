@@ -1,5 +1,7 @@
 //! Taking out of a log line what a terminal would act on.
 
+use alloc::string::String;
+
 use regex::Regex;
 
 /// Strips escape sequences and control characters from a line.

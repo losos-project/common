@@ -47,6 +47,7 @@ fn named_values_are_hidden() {
     );
     assert_eq!(r("SMTP_PASSWORD=x&y"), "SMTP_PASSWORD=[hidden]&y");
     assert_eq!(r("session_id=42"), "session_id=[hidden]");
+    assert_eq!(r("password=-x1 next"), "password=[hidden] next");
 }
 
 #[test]
@@ -110,4 +111,88 @@ fn key_blocks_are_hidden() {
 #[test]
 fn escape_sequences_and_controls_go() {
     assert_eq!(r("\x1b[31mred\x1b[0m\x07 bell\tok"), "red bell\tok");
+}
+
+#[test]
+fn a_quoted_value_goes_whole() {
+    assert_eq!(
+        r(r#"password="correct horse" user=m"#),
+        r#"password="[hidden]" user=m"#
+    );
+    assert_eq!(
+        r("{'password': 'correct horse', 'user': 'm'}"),
+        "{'password': '[hidden]', 'user': 'm'}"
+    );
+    assert_eq!(
+        r(r#"{"secret":"a\"b c","user":"m"}"#),
+        r#"{"secret":"[hidden]","user":"m"}"#
+    );
+    assert_eq!(
+        r(r#"Login { password: Some("correct horse"), user: "m" }"#),
+        r#"Login { password: Some("[hidden]"), user: "m" }"#
+    );
+    // JSON inside a JSON string, as a service logs a request's body.
+    assert_eq!(
+        r(r#"{"body":"{\"password\":\"correct horse\",\"user\":\"m\"}"}"#),
+        r#"{"body":"{\"password\":\"[hidden]\",\"user\":\"m\"}"}"#
+    );
+    // Cut off before its closing quote.
+    assert_eq!(r(r#"password="correct hor"#), r#"password="[hidden]"#);
+    assert_eq!(
+        r(r#"{"password":"","user":"m"}"#),
+        r#"{"password":"","user":"m"}"#
+    );
+}
+
+#[test]
+fn a_value_after_an_option_is_hidden() {
+    assert_eq!(
+        r("run: tool --password hunter2 --user m"),
+        "run: tool --password [hidden] --user m"
+    );
+    assert_eq!(
+        r("tool --api-key 'a b' --user m"),
+        "tool --api-key '[hidden]' --user m"
+    );
+    for line in [
+        "tool --password-file /run/key --user m",
+        "tool --token --user m",
+    ] {
+        assert_eq!(r(line), line);
+    }
+}
+
+#[test]
+fn an_at_sign_in_a_password_hides_no_less() {
+    assert_eq!(
+        r("dial postgres://app:p@ss@db.example/x"),
+        "dial postgres://app:[hidden]@db.example/x"
+    );
+    assert_eq!(
+        r("dial postgres://app:p?s#s@db.example/x"),
+        "dial postgres://app:[hidden]@db.example/x"
+    );
+}
+
+#[test]
+fn cookies_in_json_are_hidden() {
+    assert_eq!(r(r#"{"cookie":"a=b; c=d"}"#), r#"{"cookie":"[hidden]"#);
+}
+
+#[test]
+fn a_store_path_keeps_its_name() {
+    let line = "/nix/store/0c7rbz7ahsmm5kgfx1brhbpvh9cmym6p-NetworkManager-1.52.0/bin/nmcli";
+    assert_eq!(r(line), line);
+}
+
+#[test]
+fn hiding_twice_changes_nothing() {
+    for line in [
+        r#"password="correct horse" user=m"#,
+        "tool --password hunter2 --user m",
+        "dial postgres://app:p@ss@db.example/x",
+        "password=hunter2 next",
+    ] {
+        assert_eq!(r(&r(line)), r(line));
+    }
 }

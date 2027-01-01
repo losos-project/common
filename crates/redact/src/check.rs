@@ -1,5 +1,7 @@
 //! The checks that keep a pattern from hiding what only looks like a secret.
 
+use alloc::vec::Vec;
+
 use crate::random::Token;
 
 /// What a match must pass after its pattern.
@@ -31,12 +33,22 @@ impl Check {
             Self::PublicIpv4 => Self::public_ipv4(text),
             Self::Random => Token(text).looks_random(),
             Self::Mixed => {
+                if Self::store_name(text) {
+                    return false;
+                }
                 let any = |f: fn(&u8) -> bool| text.bytes().any(|b| f(&b));
                 any(u8::is_ascii_uppercase)
                     && any(u8::is_ascii_lowercase)
                     && any(u8::is_ascii_digit)
             }
         }
+    }
+
+    /// A Nix store path's hash and name: `0c7r…m6p-NetworkManager-1`.
+    fn store_name(text: &str) -> bool {
+        let base32 = |byte: u8| byte.is_ascii_digit() || byte.is_ascii_lowercase();
+        text.split_once('-')
+            .is_some_and(|(hash, _)| hash.len() == 32 && hash.bytes().all(base32))
     }
 
     fn luhn(s: &str) -> bool {

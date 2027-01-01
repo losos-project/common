@@ -1,5 +1,8 @@
 //! Where a text came from.
 
+use alloc::vec;
+use alloc::vec::Vec;
+
 use crate::Kind;
 
 /// Where the text came from, which decides how forgiving the patterns are.

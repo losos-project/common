@@ -1,5 +1,9 @@
 //! Finding secrets in text and hiding them in a line.
 
+use alloc::borrow::ToOwned;
+use alloc::string::String;
+use alloc::vec::Vec;
+
 use regex::Regex;
 
 use crate::{Found, Kind, Source, clean::Clean, rule::Rule, sink::Sink};

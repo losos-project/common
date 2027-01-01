@@ -37,9 +37,9 @@ fn addresses_and_names_are_taken_out_and_the_rest_left() {
         "mail to [e-mail] failed"
     );
     assert_eq!(
-        "token 0123456789abcdef0123456789abcdef01 at abcdefghijklmnopqrstuvwxyz234567abcdefghijklmnopqrstuvwx.onion"
+        "boot 0123456789abcdef0123456789abcdef01 at abcdefghijklmnopqrstuvwxyz234567abcdefghijklmnopqrstuvwx.onion"
             .redacted(none),
-        "token [hex] at [hidden address]"
+        "boot [hex] at [hidden address]"
     );
     let private = ["Kitchen-Box".to_owned(), "eva".to_owned()];
     assert_eq!(
@@ -58,6 +58,37 @@ fn addresses_and_names_are_taken_out_and_the_rest_left() {
     // A store path keeps its hash: it is not hex.
     let store = "/nix/store/3x9fvq9l1mbrqwkx7cp5ld5n0q1z1d2s-lososd/bin/lososd";
     assert_eq!(store.redacted(none), store);
+}
+
+#[test]
+fn an_address_in_a_url_is_taken_out() {
+    let private = ["eva".to_owned()];
+    for (line, expected) in [
+        ("GET http://10.0.0.2:80/x", "GET http://[IP]:80/x"),
+        ("ssh://eva@10.0.0.2/x", "ssh://[name]@[IP]/x"),
+        ("http://[fe80::1]:80/x", "http://[[IP]]:80/x"),
+        ("http://abc.onion:80/x", "http://[hidden address]:80/x"),
+        ("https://example.org/10.0", "https://example.org/10.0"),
+    ] {
+        assert_eq!(line.redacted(&private), expected);
+    }
+}
+
+#[test]
+fn passwords_and_keys_are_taken_out() {
+    let none: &[String] = &[];
+    assert_eq!(
+        "curl --password hunter2 http://10.0.0.2".redacted(none),
+        "curl --password [hidden] http://[IP]"
+    );
+    assert_eq!(
+        r#"{"client_secret":"correct horse","unit":"a.service"}"#.redacted(none),
+        r#"{"client_secret":"[hidden]","unit":"a.service"}"#
+    );
+    assert_eq!(
+        "Authorization: Bearer abcdefgh123".redacted(none),
+        "Authorization: Bearer [hidden]"
+    );
 }
 
 #[test]
