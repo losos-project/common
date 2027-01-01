@@ -1,0 +1,10 @@
+{
+  "allowed": {
+    "crates/cargo-losos-rules/src/design/literal.rs": {
+      "tick-box": {
+        "why": "the rule names the icon it looks for",
+        "most": 1
+      }
+    }
+  }
+}
