@@ -1,8 +1,9 @@
 //! Replacing a file atomically: a fresh temporary beside it, fsync, rename.
 
+use super::held::Held;
 use std::io::Write;
-use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
-use std::path::{Path, PathBuf};
+use std::os::unix::fs::OpenOptionsExt;
+use std::path::Path;
 
 /// How the new file is made.
 pub(super) struct Atomic {
@@ -13,57 +14,35 @@ pub(super) struct Atomic {
 }
 
 impl Atomic {
-    /// Write `content` to `path`. Its directory is resolved first and made
-    /// (0o755) when missing; the final name is never followed.
-    pub(super) fn write(&self, path: &Path, content: &[u8]) -> Result<(), String> {
-        let dir = path
-            .parent()
-            .filter(|d| !d.as_os_str().is_empty())
-            .ok_or_else(|| "path must name a file in a directory".to_string())?;
-        let name = path
-            .file_name()
-            .ok_or_else(|| "path has no file name".to_string())?;
-        std::fs::DirBuilder::new()
-            .recursive(true)
-            .mode(0o755)
-            .create(dir)
-            .map_err(|e| format!("creating {}: {e}", dir.display()))?;
-        let dir = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
-        let path = dir.join(name);
-        let tmp = Atomic::temp_path(&path);
+    /// Write `content` to the name `held` is for, which is never followed.
+    pub(super) fn write(&self, held: &Held, content: &[u8]) -> Result<(), String> {
+        let (path, folder) = (held.path(), held.folder());
+        let tmp = folder.join(Atomic::temp_name(held.name()));
         if let Err(e) = self.fill(&tmp, content) {
             let _ = std::fs::remove_file(&tmp);
-            return Err(format!("writing {}: {e}", tmp.display()));
+            return Err(format!("writing the new file: {e}"));
         }
         if let Err(e) = std::fs::rename(&tmp, &path) {
             let _ = std::fs::remove_file(&tmp);
-            return Err(format!(
-                "renaming {} to {}: {e}",
-                tmp.display(),
-                path.display()
-            ));
+            return Err(format!("putting the new file in place: {e}"));
         }
         // The rename is durable once the directory entry is on disk too; a
         // failure here leaves the new content live, worth a journal line.
-        if let Err(e) = std::fs::File::open(&dir).and_then(|d| d.sync_all()) {
-            tracing::warn!(dir = %dir.display(), error = %e, "could not sync the directory");
+        if let Err(e) = std::fs::File::open(&folder).and_then(|d| d.sync_all()) {
+            tracing::warn!(file = held.name(), error = %e, "could not sync the directory");
         }
         Ok(())
     }
 
-    /// `.name.<pid>.<random>.tmp` beside `path`.
-    fn temp_path(path: &Path) -> PathBuf {
+    /// `.name.<pid>.<random>.tmp`, for a file beside the real one.
+    fn temp_name(name: &str) -> String {
         let mut noise = [0u8; 8];
         let _ = rustix::rand::getrandom(&mut noise, rustix::rand::GetRandomFlags::empty());
-        let name = path.file_name().map_or_else(
-            || "plugin".to_string(),
-            |n| n.to_string_lossy().into_owned(),
-        );
-        path.with_file_name(format!(
+        format!(
             ".{name}.{}.{:016x}.tmp",
             std::process::id(),
             u64::from_le_bytes(noise)
-        ))
+        )
     }
 
     /// A fresh file with the mode it keeps; the owner set on the descriptor

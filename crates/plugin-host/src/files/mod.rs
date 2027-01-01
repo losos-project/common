@@ -2,17 +2,20 @@
 //!
 //! A path is allowed when it is a root or lies under a directory root, and
 //! when no component below the root is a symlink: the host is root, and a
-//! link a process with less could plant must not walk it out of the root.
+//! link a process with less could plant must not lead it out (see `held`).
 
 mod atomic;
+mod held;
 mod read;
 mod write;
 
 use crate::manifest::{Access, FileRoot, Rules};
 use crate::wit::Error;
 use crate::wit::files::Kind;
+use held::Held;
+use rustix::fs::OFlags;
 use std::os::unix::fs::OpenOptionsExt;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 /// A plugin's file roots, and what may be done under them.
 #[derive(Debug, Clone, Copy)]
@@ -106,12 +109,22 @@ impl<'a> Files<'a> {
         }
     }
 
-    /// Open a file without following a final symlink.
-    fn open_nofollow(
-        path: &Path,
+    /// Open a regular file without following a final symlink. Nothing else
+    /// is opened for its content: reading a FIFO waits for a writer.
+    fn open_regular(
+        held: &Held,
         options: &mut std::fs::OpenOptions,
-    ) -> std::io::Result<std::fs::File> {
-        let flags = i32::try_from(rustix::fs::OFlags::NOFOLLOW.bits()).unwrap_or(0);
-        options.custom_flags(flags).open(path)
+        path: &str,
+    ) -> Result<std::fs::File, Error> {
+        let flags = OFlags::NOFOLLOW | OFlags::NONBLOCK;
+        let file = options
+            .custom_flags(i32::try_from(flags.bits()).unwrap_or(0))
+            .open(held.path())
+            .map_err(|e| Files::io_error(&e, path))?;
+        let meta = file.metadata().map_err(|e| Files::io_error(&e, path))?;
+        if !meta.is_file() {
+            return Err(Error::Failed(format!("{path} is not a regular file")));
+        }
+        Ok(file)
     }
 }

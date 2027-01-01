@@ -52,8 +52,16 @@ in
         "kernel.core_pattern" = "|${pkgs.coreutils}/bin/false";
       })
 
+      # The most address randomisation x86-64 has for mmap; the default is
+      # 28. Other architectures have other limits and refuse this value.
+      (lib.mkIf (cfg.sysctls && pkgs.stdenv.hostPlatform.isx86_64) {
+        "vm.mmap_rnd_bits" = 32;
+      })
+
       (lib.mkIf cfg.network.enable {
         "net.ipv4.tcp_syncookies" = 1;
+        # Ignore a stray RST for a connection that is closing (RFC 1337).
+        "net.ipv4.tcp_rfc1337" = 1;
         "net.ipv4.conf.all.accept_source_route" = 0;
         "net.ipv4.conf.default.accept_source_route" = 0;
         "net.ipv6.conf.all.accept_source_route" = 0;

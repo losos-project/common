@@ -43,6 +43,8 @@ let
     optional cfg.moduleSignatures.enforce "module.sig_enforce=1"
     ++ optionals cmd.memory memory
     ++ optional cmd.disableDebugfs "debugfs=off"
+    ++ optional cmd.protectProcessMemory "proc_mem.force_override=never"
+    ++ optional (cmd.disable32Bit && isx86_64) "ia32_emulation=0"
     ++ optionals (cmd.cpuMitigations && isx86) cpuMitigations
     ++ optional cfg.iommu.disableEarlyPciDma "efi=disable_early_pci_dma"
     # AMD's IOMMU is on whenever the firmware describes one; Intel's is off

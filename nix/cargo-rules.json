@@ -231,9 +231,6 @@
     "crates/plugin-sdk/src/state.rs": {
       "short-name": 1
     },
-    "crates/redact/Cargo.toml": {
-      "no-std": 1
-    },
     "crates/redact/src/check.rs": {
       "short-name": 3
     },

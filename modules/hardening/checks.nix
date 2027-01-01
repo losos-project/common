@@ -50,7 +50,7 @@ let
     assert all lib.id assertions;
     pkgs.runCommand "hardening-${name}" { } "touch $out";
 
-  isx86 = pkgs.stdenv.hostPlatform.isx86;
+  inherit (pkgs.stdenv.hostPlatform) isx86 isx86_64;
 
   profiles = lib.mapAttrs (_: evaluate) (import ./profiles.nix);
   inherit (profiles)
@@ -80,8 +80,12 @@ in
       "efi=disable_early_pci_dma"
       "amd_iommu=force_isolation"
       "nosmt"
-    ]) "a default turned on a parameter that can stop a machine booting")
+      "proc_mem.force_override=never"
+      "ia32_emulation=0"
+    ]) "a default turned on a parameter that can break something")
     (assertMsg (!(lib.any (lib.hasPrefix "lockdown=") (params defaults))) "lockdown is on by default")
+    (assertMsg ((sysctl defaults "vm.mmap_rnd_bits" == 32) == isx86_64) "wrong mmap bits")
+    (assertMsg (sysctl defaults "net.ipv4.tcp_rfc1337" == 1) "a stray RST is not ignored")
     (assertMsg (sysctl defaults "net.ipv4.conf.all.rp_filter" == 2) "rp_filter is not loose (2)")
     (assertMsg (sysctl defaults "kernel.unprivileged_bpf_disabled" == 1) "unprivileged BPF is not off")
     (assertMsg (sysctl defaults "net.core.bpf_jit_harden" == 2) "the BPF JIT is not hardened")
@@ -112,7 +116,9 @@ in
     (assertMsg (hasAll appliance [
       "efi=disable_early_pci_dma"
       "amd_iommu=force_isolation"
-    ]) "the IOMMU opt-ins are missing")
+      "proc_mem.force_override=never"
+    ]) "the command line opt-ins are missing")
+    (assertMsg (has appliance "ia32_emulation=0" == isx86_64) "32-bit emulation is on")
     (assertMsg appliance.security.protectKernelImage "the kernel image is not protected")
   ];
 

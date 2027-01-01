@@ -1,6 +1,7 @@
 //! A secret found in a text.
 
-use std::ops::Range;
+use alloc::vec::Vec;
+use core::ops::Range;
 
 use crate::Kind;
 
@@ -17,7 +18,7 @@ impl Found {
     /// Sorts `found` and merges overlapping ranges, keeping the kind of the
     /// one that starts first.
     pub(crate) fn merge(mut found: Vec<Self>) -> Vec<Self> {
-        found.sort_by_key(|f| (f.range.start, std::cmp::Reverse(f.range.end)));
+        found.sort_by_key(|f| (f.range.start, core::cmp::Reverse(f.range.end)));
         let mut merged: Vec<Self> = Vec::with_capacity(found.len());
         for f in found {
             match merged.last_mut() {

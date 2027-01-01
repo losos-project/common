@@ -9,6 +9,7 @@ publish.workspace = true
 
 [dependencies]
 # Without std, so the same core runs in a WebAssembly plugin with no WASI.
+losos-redact = { path = "../redact" }
 serde_json = { version = "1", default-features = false, features = ["alloc"] }
 
 [lints]
