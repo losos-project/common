@@ -1,0 +1,10 @@
+{
+  "old": {
+    "crates/machines/src/kept.rs": {
+      "hardcoded-path": 1
+    },
+    "crates/machines/src/record.rs": {
+      "hardcoded-path": 1
+    }
+  }
+}

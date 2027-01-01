@@ -1,0 +1,7 @@
+{
+  "old": {
+    "crates/report/src/target.rs": {
+      "hardcoded-address": 2
+    }
+  }
+}
