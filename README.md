@@ -53,7 +53,7 @@ models. Where the systems differ, it takes an option instead of guessing.
 | [`modules/mdns`](modules/mdns) (`losos.common.mdns`): mDNS and DNS-SD through systemd-resolved on every link (NetworkManager's profiles included), the firewall, `.dnssd` services; LLMNR an option. Eval checks; a VM test outside `checks` | NixOS module | LosOS (box and edge), Desktop |
 | [`modules/hidden-services`](modules/hidden-services) (`losos.common.hiddenServices`): Tor and I2P addresses for a list of services, given as Nix data or a file another program writes: `losos-hidden-sync` writes a torrc fragment and i2pd tunnels, reloads the daemon and collects the addresses. Eval and sync checks | NixOS module | LosOS (box and edge) |
 | [`modules/log-caps`](modules/log-caps) (`losos.common.logCaps`): the journal by size and age, the kubelet's pod logs in k3s and rke2, a size bound on nginx's weekly rule, logrotate for the system's own files, and an age for Nix's build logs. Eval checks | NixOS module | LosOS (box and edge), Desktop |
-| [`tools/check-rules`](tools/check-rules): Bun checks the TypeScript code rules clippy cannot: doc comments of at most five lines and no top-level constants, with old findings ratcheted in a config | Bun tool, flake check `code-rules` | this repo's gate |
+| [`nix/check-code.ts`](nix/check-code.ts): every code rule in one run: the 200 line limit, the text rules (constants, long comments, silenced lints, em dashes, `node:` modules Bun replaces), lock files and dependencies, `cargo losos-rules`, and that the lists of old findings only get shorter; `.github/scripts/pr-rules.ts` holds the title and description of a pull request. The same files as in LosOS | Bun tools, flake check and workflow `code-rules`, workflow `pr-rules` | this repo, LosOS, Desktop, derisk, mcsapi, every repository that takes `lib.codeChecks` |
 | [`tools/sign-iso`](tools/sign-iso): `losos-sign-iso` signs, verifies or shows the UEFI loader inside an installer ISO in place through the El Torito catalog and mtools, so the private key never enters the store | Bun-compiled tool, flake package | LosOS's signed installer ISO |
 | [`ci`](ci): a lean Nix base built from scratch out of this flake's pinned nixpkgs, where jobs add their own tools ephemerally with `nix profile add nixpkgs#<pkg>` | OCI image (`buildLayeredImageWithNixDb`), no distribution base | LosOS CI |
 | [`modules/vm-base`](modules/vm-base) (`losos.common.vmBase`): lean NixOS VM guest base with cloud-init (NoCloud/CIDATA), auto-growing root, ACPI poweroff, `nix-ld` and pinned `nixpkgs`; packaged as QCOW2 (`vm-image`) and containerDisk OCI image (`vm-container-disk`, `ghcr.io/losos-project/common:vm`). Eval checks | NixOS module + QCOW2 / OCI containerDisk | LosOS T3 Code runtime VMs |
@@ -76,8 +76,8 @@ dependencies pinned to a commit:
 losos-edge-path = { git = "https://github.com/losos-project/common", rev = "<commit>" }
 ```
 
-For its checks alone (rustfmt, the code rules, Clippy, tests, the line limit
-and Nix formatting over your own source):
+For its checks alone (rustfmt, the code rules, Clippy, tests and Nix
+formatting over your own source):
 
 ```nix
 checks.x86_64-linux = common.lib.codeChecks { inherit pkgs; src = self; };
@@ -107,7 +107,7 @@ github:losos-project/common` puts the same files into an empty folder.
 ## Working on it
 
 ```sh
-nix flake check   # line gate, code rules, formatting, every crate's clippy and tests, module checks
+nix flake check   # code rules, formatting, every crate's clippy and tests, module checks
 nix fmt           # format the Nix files
 ```
 
