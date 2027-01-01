@@ -31,9 +31,10 @@ let
   ];
   nixConf = pkgs.writeText "ci-nix.conf" ''
     experimental-features = nix-command flakes
-    sandbox = false
+    sandbox = true
+    sandbox-fallback = true
     filter-syscalls = false
-    build-users-group =
+    build-users-group = nixbld
     max-jobs = auto
     cores = 0
     warn-dirty = false
@@ -94,6 +95,15 @@ pkgs.dockerTools.buildLayeredImageWithNixDb {
       chmod 644 etc/group
     fi
     grep -q '^nogroup:' etc/group || echo 'nogroup:x:65534:' >> etc/group
+    # Build users, so builds never run as root. A container without the
+    # namespaces for the sandbox falls back to unsandboxed builds, and a
+    # root build that writes /homeless-shelter makes the next one fail.
+    cp --remove-destination "$(readlink -f etc/passwd)" etc/passwd
+    chmod 644 etc/passwd
+    echo 'nixbld:x:30000:nixbld1,nixbld2,nixbld3,nixbld4,nixbld5,nixbld6,nixbld7,nixbld8' >> etc/group
+    for i in 1 2 3 4 5 6 7 8; do
+      echo "nixbld$i:x:3000$i:30000:Nix build user $i:/var/empty:/bin/false" >> etc/passwd
+    done
   '';
   config = {
     Env = [
