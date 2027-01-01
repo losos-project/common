@@ -1,0 +1,11 @@
+[package]
+name = "losos-public-address"
+version = "0.1.0"
+description = "Whether an IP address is on the public internet, for a service that connects where a stranger says"
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
