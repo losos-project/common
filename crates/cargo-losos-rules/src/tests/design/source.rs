@@ -63,10 +63,14 @@ fn colours_fonts_bars_and_frames() {
 }
 
 #[test]
-fn a_tick_box_is_found_and_a_menus_check_mark_is_not() {
+fn a_tick_box_and_a_check_mark_are_found() {
     assert_eq!(rules("Checkbox::new(id)"), [DesignRule::TickBox]);
     assert_eq!(rules("a.role(Role::CheckBox)"), [DesignRule::TickBox]);
+    assert_eq!(rules("Icon::new(IconName::Check)"), [DesignRule::TickBox]);
+    assert_eq!(rules("t!(\"✓ Saved\")"), [DesignRule::TickBox]);
+    // How a menu says that an entry is on, which it draws as a switch.
     assert_eq!(rules("a.role(Role::MenuItemCheckBox)"), []);
+    assert_eq!(rules("IconName::CheckDouble; IconName::Dot"), []);
 }
 
 #[test]

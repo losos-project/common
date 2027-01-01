@@ -74,7 +74,7 @@ strings and styles of JavaScript, TypeScript, Python and CSS.
 | `fixed-font` | `font_family("..")`; in CSS, a font outside a custom property | the theme |
 | `bare-scroll` | `overflow_y_scroll()` and the like | `ScrollArea`, which shows its bar |
 | `own-frame` | `border_1()`, `shadow_md()` | nothing; a warning and a field get theirs from the kit |
-| `tick-box` | `Checkbox`, `Role::CheckBox` | `Switch` |
+| `tick-box` | `Checkbox`, `Role::CheckBox`, `IconName::Check`, a "✓" or the icon `object-select` in a string | `Switch`; a dot for the chosen one of several and for a finished step |
 | `hardcoded-address` | a URL with its host, an IP address | a setting, or what the system says |
 | `hardcoded-path` | an absolute path, but for `/proc`, `/sys`, `/dev` and files like `/etc/os-release` that are in one place everywhere | a setting, XDG, systemd's directories, `PATH` |
 | `hardcoded-name` | a name from the list of the repository | what the list says |
