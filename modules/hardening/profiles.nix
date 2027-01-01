@@ -10,6 +10,8 @@
       enable = true;
       iommu.disableEarlyPciDma = true;
       iommu.amdForceIsolation = true;
+      commandLine.protectProcessMemory = true;
+      commandLine.disable32Bit = true;
     };
   };
   desktop = {
