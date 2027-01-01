@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# cargo-losos-rules, the Rust rules and Clippy lints LosOS and LosOS Desktop
+# share, from this tree.
+#
+#   tools/losos-rules                                    the code rules
+#   tools/losos-rules --clippy --workspace --all-targets Clippy
+#   tools/losos-rules --update                           after fixing old findings
+set -euo pipefail
+
+if command -v cargo-losos-rules > /dev/null; then
+  exec cargo-losos-rules losos-rules "$@"
+fi
+exec cargo run --quiet --package cargo-losos-rules -- losos-rules "$@"

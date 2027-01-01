@@ -8,7 +8,7 @@
 # Desktop is an image updated by systemd-sysupdate, and a module that
 # differs between them takes an option instead.
 #
-#   nix flake check   the line gate, formatting and every module's checks
+#   nix flake check   the code rules, formatting and every module's checks
 #   nix fmt           format the Nix files
 {
   description = "Code shared by LosOS and LosOS Desktop";

@@ -25,8 +25,8 @@
       forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
     in
     {
-      # rustfmt, the code rules, clippy, the tests, the line limit and the
-      # formatting of the Nix files.
+      # rustfmt, the code rules, clippy, the tests and the formatting of
+      # the Nix files.
       checks = forAllSystems (
         pkgs:
         common.lib.codeChecks {

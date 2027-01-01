@@ -1,0 +1,117 @@
+{
+  "why": {},
+  "exclude": [],
+  "baseline": {
+    "cargo:actix-web": {
+      "dependency": 1
+    },
+    "cargo:ammonia": {
+      "dependency": 1
+    },
+    "cargo:anyhow": {
+      "dependency": 1
+    },
+    "cargo:aws-lc-rs": {
+      "dependency": 1
+    },
+    "cargo:base64": {
+      "dependency": 1
+    },
+    "cargo:chrono": {
+      "dependency": 1
+    },
+    "cargo:form_urlencoded": {
+      "dependency": 1
+    },
+    "cargo:futures-lite": {
+      "dependency": 1
+    },
+    "cargo:listenfd": {
+      "dependency": 1
+    },
+    "cargo:markdown": {
+      "dependency": 1
+    },
+    "cargo:math-core": {
+      "dependency": 1
+    },
+    "cargo:nix": {
+      "dependency": 1
+    },
+    "cargo:proc-macro2": {
+      "dependency": 1
+    },
+    "cargo:regex": {
+      "dependency": 1
+    },
+    "cargo:reqwest": {
+      "dependency": 1
+    },
+    "cargo:roxmltree": {
+      "dependency": 1
+    },
+    "cargo:rustix": {
+      "dependency": 1
+    },
+    "cargo:rustls": {
+      "dependency": 1
+    },
+    "cargo:rustls-platform-verifier": {
+      "dependency": 1
+    },
+    "cargo:serde": {
+      "dependency": 1
+    },
+    "cargo:serde_json": {
+      "dependency": 1
+    },
+    "cargo:serde_yaml": {
+      "dependency": 1
+    },
+    "cargo:syn": {
+      "dependency": 1
+    },
+    "cargo:tempfile": {
+      "dependency": 1
+    },
+    "cargo:thiserror": {
+      "dependency": 1
+    },
+    "cargo:tokio": {
+      "dependency": 1
+    },
+    "cargo:tokio-postgres": {
+      "dependency": 1
+    },
+    "cargo:tokio-postgres-rustls": {
+      "dependency": 1
+    },
+    "cargo:tracing": {
+      "dependency": 1
+    },
+    "cargo:tracing-subscriber": {
+      "dependency": 1
+    },
+    "cargo:wasm-bindgen": {
+      "dependency": 1
+    },
+    "cargo:wasmtime": {
+      "dependency": 1
+    },
+    "cargo:wit-bindgen": {
+      "dependency": 1
+    },
+    "cargo:wit-bindgen-core": {
+      "dependency": 1
+    },
+    "cargo:wit-bindgen-rust": {
+      "dependency": 1
+    },
+    "cargo:zbus": {
+      "dependency": 1
+    },
+    "template/Cargo.lock": {
+      "lock-file": 1
+    }
+  }
+}
