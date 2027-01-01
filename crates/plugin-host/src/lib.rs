@@ -49,6 +49,6 @@ pub use manifest::{
 };
 pub use net::{Endpoints, Exchange, Head, Target};
 pub use route::Pattern;
-pub use runtime::{Host, Inner, Loaded, Matched, Runtime};
+pub use runtime::{Code, Host, Inner, Loaded, Matched, Runtime};
 pub use trust::{Found, Trust};
 pub use units::UnitGrant;

@@ -1,6 +1,6 @@
 //! Which plugins to run, from the command line.
 
-use losos_plugin_host::{LoadResult, Runtime, Trust};
+use losos_plugin_host::{Code, LoadResult, Runtime, Trust};
 use std::ffi::OsString;
 use std::fmt;
 use std::path::PathBuf;
@@ -52,6 +52,15 @@ impl Job {
     pub fn run(&self) -> LoadResult<bool> {
         let environment = |name: &str| std::env::var(name).ok();
         let trust = Trust::sealed(&self.root);
-        Ok(Runtime::load(&self.plugins, &trust, &environment, &self.name)?.run_start())
+        // The code runs once, and a service with root's rights should not need
+        // memory that it can write and then run.
+        let plugins = Runtime::load_as(
+            Code::Interpreted,
+            &self.plugins,
+            &trust,
+            &environment,
+            &self.name,
+        )?;
+        Ok(plugins.run_start())
     }
 }

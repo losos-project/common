@@ -1,6 +1,6 @@
 //! Loading: trust, manifests, compiling, and the deadlines' clock.
 
-use super::{Inner, Loaded, Runtime};
+use super::{Code, Inner, Loaded, Runtime};
 use crate::bindings::{Plugin, PluginPre};
 use crate::bound::Wait;
 use crate::error::{LoadError, LoadResult};
@@ -11,8 +11,8 @@ use std::path::Path;
 use std::sync::atomic::AtomicU32;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
+use wasmtime::Engine;
 use wasmtime::component::{Component, HasSelf, Linker};
-use wasmtime::{Config, Engine};
 
 impl Runtime {
     /// Every plugin in `dir` under `trust`, with `${VAR}`s from `env`, for
@@ -21,8 +21,22 @@ impl Runtime {
     /// # Errors
     /// The first plugin that fails a check, a parse or compiling.
     pub fn load(dir: &Path, trust: &Trust, env: Env<'_>, name: &str) -> LoadResult<Runtime> {
+        Runtime::load_as(Code::Native, dir, trust, env, name)
+    }
+
+    /// As [`Runtime::load`], with the plugins' code as `code` has it.
+    ///
+    /// # Errors
+    /// The first plugin that fails a check, a parse or compiling.
+    pub fn load_as(
+        code: Code,
+        dir: &Path,
+        trust: &Trust,
+        env: Env<'_>,
+        name: &str,
+    ) -> LoadResult<Runtime> {
         let found = trust.discover(dir)?;
-        Runtime::with(found, env, name)
+        Runtime::with(code, found, env, name)
     }
 
     /// No plugins at all: a host with only its own routes.
@@ -30,14 +44,11 @@ impl Runtime {
     /// # Errors
     /// Wasmtime would not start.
     pub fn empty(name: &str) -> LoadResult<Runtime> {
-        Runtime::with(Vec::new(), &|_| None, name)
+        Runtime::with(Code::Native, Vec::new(), &|_| None, name)
     }
 
-    fn with(found: Vec<Found>, env: Env<'_>, name: &str) -> LoadResult<Runtime> {
-        let mut config = Config::new();
-        config.epoch_interruption(true);
-        let engine = Engine::new(&config)
-            .map_err(|e| LoadError::new(format!("starting Wasmtime: {e:?}")))?;
+    fn with(code: Code, found: Vec<Found>, env: Env<'_>, name: &str) -> LoadResult<Runtime> {
+        let engine = code.engine()?;
         let mut linker: Linker<HostState> = Linker::new(&engine);
         Plugin::add_to_linker::<HostState, HasSelf<HostState>>(&mut linker, |s| s)
             .map_err(|e| LoadError::new(format!("linking the host: {e:?}")))?;
