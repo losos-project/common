@@ -1,0 +1,21 @@
+# For a system whose plugins have work to do at its start and no requests to
+# answer: LosOS Desktop, which has no lososd of its own.
+[package]
+name = "losos-plugin-run"
+version = "0.1.0"
+description = "Load the plugins of a sealed directory, run what they do at the start, and end"
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[package.metadata.losos]
+std = "starts Wasmtime and reads the plugins' files"
+
+[dependencies]
+losos-plugin-host = { path = "../plugin-host" }
+losos-trace = { path = "../trace" }
+tracing = "0.1"
+
+[lints]
+workspace = true

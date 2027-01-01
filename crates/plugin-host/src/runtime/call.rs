@@ -12,6 +12,21 @@ use wasmtime::component::ResourceTable;
 use wasmtime::{Store, StoreLimitsBuilder};
 
 impl Runtime {
+    /// Run every tick that is due once, at the start, one after the other.
+    /// Whether all of them ended well: for a host that does its plugins'
+    /// work and ends, where [`Runtime::start_timers`] is a daemon's.
+    #[must_use]
+    pub fn run_start(&self) -> bool {
+        self.0.plugins.iter().fold(true, |well, plugin| {
+            plugin
+                .manifest
+                .timers
+                .iter()
+                .filter(|timer| timer.every.is_none())
+                .fold(well, |well, timer| self.0.tick(plugin, &timer.name) && well)
+        })
+    }
+
     /// Fire every timer's first tick and keep the periodic ones going.
     pub fn start_timers(&self) {
         for plugin in &self.0.plugins {
@@ -20,7 +35,9 @@ impl Runtime {
                 let spawned = std::thread::Builder::new()
                     .name(format!("plugin-{}-{}", plugin.manifest.name, timer.name))
                     .spawn(move || match timer.every {
-                        None => rt.tick(&plugin, &timer.name),
+                        None => {
+                            rt.tick(&plugin, &timer.name);
+                        }
                         Some(every) => loop {
                             std::thread::sleep(Duration::from_secs(every));
                             rt.tick(&plugin, &timer.name);
@@ -83,8 +100,9 @@ impl Inner {
         })
     }
 
-    /// One tick of `timer`, unless one is still running.
-    fn tick(self: &Arc<Inner>, plugin: &Arc<Loaded>, timer: &str) {
+    /// One tick of `timer`, unless one is still running. Whether the plugin
+    /// ran it to its end.
+    fn tick(self: &Arc<Inner>, plugin: &Arc<Loaded>, timer: &str) -> bool {
         let fresh = plugin
             .ticking
             .lock()
@@ -92,13 +110,13 @@ impl Inner {
             .insert(timer.to_string());
         if !fresh {
             tracing::debug!(plugin = %plugin.manifest.name, timer, "previous tick still running");
-            return;
+            return false;
         }
         let secs = plugin.manifest.limits.timeout_secs;
         let result = self
             .instantiate(plugin, secs)
             .and_then(|(mut store, i)| i.losos_plugin_background().call_tick(&mut store, timer));
-        if let Err(e) = result {
+        if let Err(e) = &result {
             tracing::error!(plugin = %plugin.manifest.name, timer, error = ?e, "plugin tick failed");
         }
         plugin
@@ -106,6 +124,7 @@ impl Inner {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .remove(timer);
+        result.is_ok()
     }
 
     /// Start `background.run(kind, input)` on a thread of its own, at most
