@@ -24,7 +24,11 @@ impl Endpoints<'_> {
             .as_secs_f64()
             .max(0.1);
         let mut cmd = std::process::Command::new("curl");
+        // `--disable` counts only in front: no ~/.curlrc decides for a plugin.
+        // `--globoff`: `{a,b}` in a URL is one request, not two.
         cmd.args([
+            "--disable",
+            "--globoff",
             "--silent",
             "--show-error",
             "--dump-header",

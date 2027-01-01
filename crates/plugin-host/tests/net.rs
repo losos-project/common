@@ -1,7 +1,11 @@
 //! The `http` import: URLs held to the endpoints, heads parsed.
 
 use losos_plugin_host::wit::Error;
+use losos_plugin_host::wit::http::Outgoing;
 use losos_plugin_host::{Endpoints, Head, Target};
+use std::io::{BufRead, BufReader, Write};
+use std::net::TcpListener;
+use std::time::{Duration, Instant};
 
 fn eps() -> Vec<String> {
     vec![
@@ -60,4 +64,30 @@ fn heads_are_parsed() {
     );
     assert_eq!(head.headers[1], ("x-a".to_string(), "b".to_string()));
     assert!(Head::parse("garbage").is_none());
+}
+
+#[test]
+fn braces_in_a_url_are_sent_as_they_are() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let endpoint = format!("http://{}", listener.local_addr().unwrap());
+    let url = format!("{endpoint}/{{a,b}}[1-3]");
+    let server = std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let mut line = String::new();
+        BufReader::new(&stream).read_line(&mut line).unwrap();
+        let answer = b"HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n";
+        stream.write_all(answer).unwrap();
+        line
+    });
+    let request = Outgoing {
+        method: "GET".to_string(),
+        url,
+        headers: vec![],
+        body: vec![],
+        timeout_ms: Some(5000),
+    };
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let answer = Endpoints(&[endpoint]).send(&request, deadline);
+    assert_eq!(answer.map(|a| a.status).ok(), Some(204));
+    assert_eq!(server.join().unwrap(), "GET /{a,b}[1-3] HTTP/1.1\r\n");
 }
