@@ -1907,6 +1907,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-plugin-run"
+version = "0.1.0"
+dependencies = [
+ "losos-plugin-host",
+ "losos-trace",
+ "tracing",
+]
+
+[[package]]
 name = "losos-public-address"
 version = "0.1.0"
 
