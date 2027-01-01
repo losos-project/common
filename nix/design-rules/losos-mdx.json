@@ -1,0 +1,16 @@
+{
+  "allowed": {
+    "crates/mdx/src/notes/draw.rs": {
+      "tick-box": {
+        "why": "the author's own `- [x]`, in a document",
+        "most": 1
+      }
+    },
+    "crates/mdx/src/render/lists.rs": {
+      "tick-box": {
+        "why": "the author's own `- [x]`, in a document",
+        "most": 1
+      }
+    }
+  }
+}

@@ -72,7 +72,10 @@ impl DesignRule {
                 "what is on a page has no frame, card or shadow; a warning and a field get \
                  theirs from the kit"
             }
-            DesignRule::TickBox => "what is on or off is a `Switch`; only menus have check marks",
+            DesignRule::TickBox => {
+                "what is on or off is a `Switch`, and the chosen one of several or a finished step \
+                 has a dot; nothing has a tick box or a check mark"
+            }
             DesignRule::HardcodedAddress => {
                 "an address is a setting, or asked of the system; code does not hold it"
             }
