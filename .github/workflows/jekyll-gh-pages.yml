@@ -46,6 +46,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
+    container: ghcr.io/losos-project/common:latest
     needs: build
     steps:
       - name: Deploy to GitHub Pages
