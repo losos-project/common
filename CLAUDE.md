@@ -18,6 +18,9 @@ Code shared by LosOS (dasmatus/losos) and LosOS Desktop
   function a method (main and tests exempt); enums, not
   constants; doc comments at most five lines; no dependency that is not
   needed.
+- No hardcoding: an address, a path or a name that the system knows is a
+  setting or is asked for. `cargo losos-rules --design` holds this and the
+  design rules (`crates/cargo-losos-rules/README.md`).
 - Lint only with Cargo and Bun. No other linters or type checkers.
 - Conventional Commits. No `Co-Authored-By`, `Generated with` or session
   links in commits, PR text or branch names.

@@ -1,0 +1,8 @@
+{
+  "old": {
+    "crates/ghcr-cache-core/src/config.rs": {
+      "hardcoded-address": 1,
+      "hardcoded-path": 1
+    }
+  }
+}
