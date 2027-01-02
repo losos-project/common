@@ -137,7 +137,7 @@ impl Counters {
         self.since.load(Ordering::Relaxed)
     }
 
-    /// `/stats.json`: the totals, the repository and the last hour.
+    /// `/stats.json`: the totals, the repository, the last hour and the last day.
     #[must_use]
     pub fn json(
         &self,
@@ -145,6 +145,7 @@ impl Counters {
         remembered: usize,
         repository: &str,
         minutes: &str,
+        hours: &str,
     ) -> String {
         let total: u64 = Counter::all()
             .into_iter()
@@ -160,7 +161,7 @@ impl Counters {
         let since = self.since();
         let _ = write!(
             json,
-            ",\"since\":{since},\"repository\":{repository},\"minutes\":{minutes}}}"
+            ",\"since\":{since},\"repository\":{repository},\"minutes\":{minutes},\"hours\":{hours}}}"
         );
         json
     }

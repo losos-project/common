@@ -7,7 +7,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use ghcr_cache_core::{Artifact, Config, Counter, Counters, Index, Minutes};
+use ghcr_cache_core::{Artifact, Config, Counter, Counters, Hours, Index, Minutes};
 use tokio::sync::Semaphore;
 
 use crate::{
@@ -38,6 +38,7 @@ pub struct Cache {
     lookups: Semaphore,
     counters: Counters,
     minutes: Mutex<Minutes>,
+    hours: Mutex<Hours>,
     started: Instant,
 }
 
@@ -60,6 +61,7 @@ impl Cache {
             lookups: Semaphore::new(config.max_lookups()),
             counters,
             minutes: Mutex::new(Minutes::new(Clock::now())),
+            hours: Mutex::new(Hours::new(Clock::now())),
             started: Instant::now(),
             config,
         })
@@ -72,6 +74,7 @@ impl Cache {
 
     pub(crate) fn count(&self, counter: Counter) {
         self.counters.add(counter);
+        self.hours().add(Clock::now(), counter);
         if counter.is_about_a_path() {
             self.minutes().add(Clock::now(), counter.is_failure());
         }
@@ -92,8 +95,9 @@ impl Cache {
         let now = self.now();
         let published = self.index().count(Option::is_some);
         let minutes = self.minutes().json(Clock::now());
+        let hours = self.hours().json(Clock::now());
         self.counters
-            .json(now, published, self.config.repository(), &minutes)
+            .json(now, published, self.config.repository(), &minutes, &hours)
     }
 
     pub(crate) fn counters(&self) -> &Counters {
@@ -102,6 +106,10 @@ impl Cache {
 
     pub(crate) fn minutes(&self) -> MutexGuard<'_, Minutes> {
         self.minutes.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(crate) fn hours(&self) -> MutexGuard<'_, Hours> {
+        self.hours.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// The artifact for `hash`, or None when it is not published.
