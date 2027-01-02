@@ -31,6 +31,9 @@ Code shared by LosOS (dasmatus/losos) and LosOS Desktop
 - No film, sound, office document, archive or disk image; one `Cargo.lock`; a
   new dependency only with its reason under `why` in `nix/tree-rules.json`
   (`nix/check-tree.ts`).
+- A crate lists another one of the workspace only when its code uses it
+  (`nix/check-tree.ts`), and Cargo denies what no member takes from
+  `[workspace.dependencies]` (`unused_workspace_dependencies`).
 - What was there before is listed in `nix/*.json` and `nix/rule-debt/`. Never
   add to a list or raise a number by hand: `nix/check-baselines.ts` compares
   each with main's. After a cleanup, `--update` writes the lower numbers down.
