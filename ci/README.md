@@ -121,9 +121,10 @@ needed and the locale does not warn on stderr.
 
 ```ini
 experimental-features = nix-command flakes
-sandbox = false
+sandbox = true
+sandbox-fallback = true
 filter-syscalls = false
-build-users-group =
+build-users-group = nixbld
 max-jobs = auto
 cores = 0
 warn-dirty = false
@@ -135,9 +136,13 @@ accept-flake-config = true
 keep-outputs = false
 ```
 
-The sandbox and syscall filter are off because containers usually lack
-the namespaces and seccomp setup Nix needs. `build-users-group =` keeps
-builds running as root in the container, `max-jobs = auto` and
+The sandbox is on, with sandbox-fallback because containers usually lack
+the namespaces Nix needs; a privileged container can use it. The syscall
+filter is off because containers usually lack the seccomp setup Nix needs.
+`build-users-group = nixbld` runs
+builds as the image's nixbld users rather than as root, because a root
+build without a sandbox that writes `/homeless-shelter` makes the next
+build fail, `max-jobs = auto` and
 `cores = 0` use the available CPU and memory, and the timeouts and
 `http-connections` keep flaky network fetches from hanging a job.
 `accept-flake-config = true` lets a flake's own settings work in CI.
