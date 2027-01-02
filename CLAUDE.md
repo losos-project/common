@@ -45,6 +45,11 @@ Code shared by LosOS (dasmatus/losos) and LosOS Desktop
 - Pull requests follow `.github/pull_request_template.md`, every section
   filled. Try a draft with `bun .github/scripts/pr-rules.ts --file BODY.md
   "TITLE"`.
+- What is missing in LosOS Desktop, this repository included, is a checklist in
+  losos-project/desktop: `docs/not-done.md`. Name the point your pull request
+  finishes. The one that takes the change into desktop ticks its box and leaves
+  the point there, once a test, a CI run or an installed system has shown that
+  it works.
 - Only local or self-hosted services. Nothing here may depend on a hosted
   inference or other external service.
 
