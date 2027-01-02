@@ -16,10 +16,10 @@ pub struct ClonePart {
 }
 
 impl ClonePart {
-    /// The totals, the last hour, the demand and the bucket's traffic.
+    /// The totals, the last hour and day, the demand and the bucket's traffic.
     /// Other programs' keys in the same store are none of the proxy's.
     #[must_use]
-    pub fn all(config: &Config, now: u64) -> [ClonePart; 4] {
+    pub fn all(config: &Config, now: u64) -> [ClonePart; 5] {
         let totals = config.store_key("");
         let names = Counter::all().map(|(_counter, name)| name);
         let fields = names.into_iter().chain(["since"]);
@@ -32,6 +32,10 @@ impl ClonePart {
             ClonePart {
                 object: "clone/hour",
                 questions: Vec::from([Self::text(&config.store_key(":hour"))]),
+            },
+            ClonePart {
+                object: "clone/day",
+                questions: Vec::from([Self::text(&config.store_key(":day"))]),
             },
             ClonePart {
                 object: "clone/demand",

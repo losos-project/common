@@ -180,6 +180,7 @@ async fn a_store_keeps_the_totals_for_the_next_proxy() {
     let totals = second.stats().await;
     assert!(totals.contains(r#""narinfo_hit":2"#), "{totals}");
     assert!(totals.contains(r#""minutes":[[2,0]]"#), "{totals}");
+    assert!(totals.contains(r#""hours":[[2,0,0]]"#), "{totals}");
 }
 
 #[actix_web::test]

@@ -16,7 +16,7 @@ enum Start {
     Unknown,
     /// It had no totals: the copy may know them.
     Empty,
-    /// The totals and the last hour were read back.
+    /// The totals, the last hour and the last day were read back.
     Restored,
 }
 
@@ -81,6 +81,8 @@ impl Keeper {
         let now = Clock::now();
         let since = self.cache.counters().since().to_string();
         let hour = self.cache.minutes().to_save(now);
+        let day_key = self.cache.config().store_key(":day");
+        let day = self.cache.hours().to_save(now);
         let counts = self.cache.counters().to_save();
         let added = counts.map(|(_counter, _name, count)| count.to_string());
 
@@ -94,6 +96,11 @@ impl Keeper {
                 vec!["GET", &hour_key]
             } else {
                 vec!["SET", &hour_key, &hour, "EX", "3600"]
+            },
+            if first {
+                vec!["GET", &day_key]
+            } else {
+                vec!["SET", &day_key, &day, "EX", "86400"]
             },
         ];
         for ((_counter, name, _count), added) in counts.iter().zip(&added) {
@@ -109,6 +116,9 @@ impl Keeper {
         }
         if let (Some(Reply::Text(hour)), false) = (replies.next(), !first) {
             self.cache.minutes().restore(&hour);
+        }
+        if let (Some(Reply::Text(day)), false) = (replies.next(), !first) {
+            self.cache.hours().restore(&day);
         }
         for ((counter, _name, count), reply) in counts.into_iter().zip(replies) {
             match reply {

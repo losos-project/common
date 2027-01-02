@@ -29,7 +29,7 @@ repository has to be readable without an account.
 | `LOSOS_GHCR_CACHE_ABSENT_SECONDS` | `300` | How long a missing path is remembered |
 | `LOSOS_GHCR_CACHE_KEEPALIVE_URL` | none, off | This proxy's own public address, such as `https://cache.example/stats.json`, asked every 10 minutes so that a host which stops idle services keeps it running |
 | `LOSOS_GHCR_CACHE_KEEPALIVE_HOURS` | `0-24` | The hours of the day to ask in, in UTC: `7-19`, or `22-2` over midnight. A service that has already stopped cannot ask, so its first visitor still starts it |
-| `LOSOS_GHCR_CACHE_STORE_URL` | none | A key-value store such as Valkey or Redis, `redis://:password@host:6379`, that keeps the totals and the last hour while the proxy is stopped |
+| `LOSOS_GHCR_CACHE_STORE_URL` | none | A key-value store such as Valkey or Redis, `redis://:password@host:6379`, that keeps the totals, the last hour and the last day while the proxy is stopped |
 | `LOSOS_GHCR_CACHE_POSTGRES_URL` | none | A Postgres that has a copy of the totals, `postgresql://user:password@host/database?sslmode=require`, for a store that keeps its data in memory only. Without `sslmode=require` a server that offers no TLS gets the password in the clear |
 | `LOSOS_GHCR_CACHE_LIST_URL` | none | A Postgres that lists what the releases install, in the same form. The proxy reads it when it starts and finds those paths without asking the registry. It also lists there every path it looked up itself |
 | `LOSOS_GHCR_CACHE_BUCKET_URL` | none | An S3-compatible bucket for the NARs asked for most and for a copy of the store, `https://key-id:secret@host/bucket?region=eu-central-1`. It needs `LOSOS_GHCR_CACHE_STORE_URL` too, and `LOSOS_GHCR_CACHE_REDIRECT` for the links below |
@@ -43,13 +43,14 @@ minute and when the proxy is stopped, so a crash loses a minute at most. When
 the store loses its data, the running proxy writes the totals back. The proxy
 works the same while the store does not answer. Its keys begin with
 `losos-ghcr-cache:` and the repository's name, so several proxies can share
-one store.
+one store. `hours` has the last 24 hours, oldest first: how many lookups of
+each were found, how many were missing, and how many `cache.nixos.org` had.
 
 The copy in Postgres is written when the proxy starts, once an hour and when
 it is stopped, and only if something was counted, so that a hosted Postgres
 which sleeps when nobody asks stays asleep. It is read only when the proxy
 starts and finds the store empty. The table is `losos_ghcr_cache_totals`, and
-the last hour's chart is not in it.
+the last hour's chart and the last day are not in it.
 
 ## The list of the releases
 
@@ -99,7 +100,7 @@ when 4 GB are stored, or when the bucket answers with an error, and the
 registry's storage serves everything again.
 
 The keys the proxy has in the store are copied to the bucket every minute, as
-`clone/totals`, `clone/hour`, `clone/demand` and `clone/traffic`, each only
+`clone/totals`, `clone/hour`, `clone/day`, `clone/demand` and `clone/traffic`, each only
 when it changed. A proxy that starts and finds no totals in the store writes
 them back from there. Keys of other programs in the same store are not
 copied.
