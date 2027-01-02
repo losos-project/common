@@ -11,10 +11,11 @@ let
   inherit (nixpkgs) lib;
   inherit (lib) assertMsg;
 
-  # Inside the sandbox's build directory, which is the builder's own:
-  # restic restores every parent directory's owner too, and the sandbox's
-  # /tmp belongs to nobody.
-  root = "/build/backup-check";
+  # Stands for a folder in the build directory, whose path is known only to
+  # the build: the sandbox has it at /build, a build without one has not.
+  # Not /tmp: restic restores every parent directory's owner too, and the
+  # sandbox's /tmp belongs to nobody.
+  root = "/build-directory/backup-check";
   config =
     (lib.nixosSystem {
       modules = [
@@ -60,7 +61,11 @@ in
         nativeBuildInputs = [ pkgs.jq ];
       }
       ''
-        r=${root}
+        r="$NIX_BUILD_TOP/backup-check"
+        for script in ${lib.getExe scripts.backup} ${lib.getExe scripts.restore}; do
+          substitute "$script" "$(basename "$script")" --replace-fail ${root} "$r"
+        done
+        chmod +x check-backup check-restore
         rm -rf "$r"
         mkdir -p "$r"/data/sub "$r"/data/skip "$r"/creds
         echo one > "$r"/data/a
@@ -70,14 +75,14 @@ in
         echo password > "$r"/password
         export CREDENTIALS_DIRECTORY="$r"/creds RESTIC_PASSWORD_FILE="$r"/password
 
-        ${lib.getExe scripts.backup}
+        ./check-backup
         test "$(jq -r .files "$r"/work/last.json)" -ge 3
         jq -e '.snapshot | test("^[0-9a-f]{64}$")' "$r"/work/last.json
         test ! -e "$r"/work/stage
 
         echo changed > "$r"/data/a
         echo new > "$r"/data/extra
-        ${lib.getExe scripts.restore}
+        ./check-restore
         test "$(cat "$r"/data/a)" = one
         test "$(cat "$r"/data/sub/b)" = two
         test ! -e "$r"/data/extra
