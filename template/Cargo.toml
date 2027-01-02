@@ -11,3 +11,7 @@ publish = false
 # Clippy's lints are not here: `cargo losos-rules --clippy` holds them.
 [workspace.lints.rust]
 unsafe_code = "forbid"
+
+[workspace.lints.cargo]
+# [workspace.dependencies] names only what a member uses.
+unused_workspace_dependencies = "deny"

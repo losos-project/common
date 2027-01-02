@@ -15,6 +15,10 @@ publish = false
 unsafe_code = "forbid"
 unreachable_pub = "warn"
 
+[workspace.lints.cargo]
+# [workspace.dependencies] names only what a member uses.
+unused_workspace_dependencies = "deny"
+
 [profile.release]
 codegen-units = 1
 lto = "thin"
